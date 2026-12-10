@@ -20,35 +20,35 @@
 
 ### PVP 生涯（`/PVP`）
 
-![PVP 生涯卡片](docs/screenshots/pvp_card.png)
+![PVP 生涯卡片](docs/screenshots/pvp_card-v2.png)
 
 ### 突袭统计（`/raid`）
 
-![突袭统计卡片](docs/screenshots/raid_card.png)
+![突袭统计卡片](docs/screenshots/raid_card-v2.png)
 
 ### 地牢统计（`/地牢`）
 
-![地牢统计卡片](docs/screenshots/dungeon_card.png)
+![地牢统计卡片](docs/screenshots/dungeon_card-v2.png)
 
 ### 周常进度（`/周常`）
 
-![周常进度卡片](docs/screenshots/weekly_card.png)
+![周常进度卡片](docs/screenshots/weekly_card-v2.png)
 
 ### 武器筛选（`/武器筛选`）
 
-![武器筛选卡片](docs/screenshots/weapon_filter_card.png)
+![武器筛选卡片](docs/screenshots/weapon_filter_card-v2.png)
 
 ### Perk 查询（`/perk查询`）
 
-![Perk 查询卡片](docs/screenshots/perk_card.png)
+![Perk 查询卡片](docs/screenshots/perk_card-v2.png)
 
 ### 生涯总览（`/生涯`）
 
-![生涯总览卡片](docs/screenshots/career_card.png)
+![生涯总览卡片](docs/screenshots/career_card-v2.png)
 
 ### 称号与封印（`/称号`）
 
-![称号卡片](docs/screenshots/titles_card.png)
+![称号卡片](docs/screenshots/titles_card-v2.png)
 
 <details>
 <summary>点击查看全部指令列表</summary>
