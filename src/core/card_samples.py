@@ -64,7 +64,7 @@ def _split_row_names(data: dict[str, Any]) -> dict[str, Any]:
 
 def pvp() -> dict[str, Any]:
     data = _player_banner(
-        "<示例玩家>#0000",
+        "星海拾荒者#7421",
         "熔炉竞技场 · 生涯统计",
         ["黄金 III", "本赛季 128 场", "KD 1.42"],
         "PVP · career",
@@ -173,7 +173,7 @@ def pvp() -> dict[str, Any]:
 # ---------------------------------------------------------------------------
 def raid() -> dict[str, Any]:
     data = _player_banner(
-        "<示例玩家>#0000",
+        "星海拾荒者#7421",
         "团队突袭 · 全副本 × 全难度",
         ["共 16 个副本", "完成 273 次"],
         "RAID · all difficulties",
@@ -263,7 +263,7 @@ def raid() -> dict[str, Any]:
 # ---------------------------------------------------------------------------
 def dungeon() -> dict[str, Any]:
     data = _player_banner(
-        "<示例玩家>#0000",
+        "星海拾荒者#7421",
         "地牢 · 全副本 × 全难度",
         ["共 9 个地牢", "完成 164 次"],
         "DUNGEON · all difficulties",
@@ -356,7 +356,7 @@ def _simple(title: str, subtitle: str, chips: list[str], footer_right: str, **ex
 def weekly() -> dict[str, Any]:
     """/周常：本周（周三 01:00 起）完成的突袭 / 地牢清单（绿色主题）。"""
     return _simple(
-        "<示例玩家>#0000", "本周完成的突袭和地牢 · 09-17 至 09-24",
+        "星海拾荒者#7421", "本周完成的突袭和地牢 · 09-17 至 09-24",
         ["突袭 2 个", "地牢 2 个", "共 9 次通关"], "距下次刷新 3 天 5 小时",
         screenshot_src="",
         banner_emblem_src="",
@@ -529,7 +529,7 @@ def progress() -> dict[str, Any]:
 def gambit() -> dict[str, Any]:
     """`/智谋`：名片 + 成就网格 + 生涯数据 + 最近对局（绿色主题，四模块）。"""
     return _simple(
-        "<示例玩家>#0000",
+        "星海拾荒者#7421",
         "智谋 · 生涯统计",
         ["161 场", "胜率 54%", "KD 1.87"],
         "GAMBIT · career",
@@ -600,7 +600,7 @@ def career() -> dict[str, Any]:
         }
 
     return _simple(
-        "<示例玩家>#0000",
+        "星海拾荒者#7421",
         "生涯总览",
         ["总时长 3,033 小时", "当前光等 550", "总击杀 1,416,483", "已获成就 3,412"],
         "CAREER · summary",
@@ -661,7 +661,7 @@ def titles() -> dict[str, Any]:
         }
 
     return _simple(
-        "<示例玩家>#0000",
+        "星海拾荒者#7421",
         "称号与封印",
         ["已获得 23 / 78", "现有 45 · 传承 33", "当前佩戴 无时纱冠"],
         "TITLES · seals",
@@ -758,7 +758,7 @@ def heatmap() -> dict[str, Any]:
             }
         )
     return _simple(
-        "<示例玩家>#0000", "最近 12 个月 · 共 1,281 小时", ["游玩 1,281 小时", "活跃 210 天"], "HEATMAP · 12mo",
+        "星海拾荒者#7421", "最近 12 个月 · 共 1,281 小时", ["游玩 1,281 小时", "活跃 210 天"], "HEATMAP · 12mo",
         rows=rows,
         weekdays=["一", "二", "三", "四", "五", "六", "日"],
         legend=["0 小时", "4 小时+"],
@@ -847,7 +847,7 @@ def class_exotic() -> dict[str, Any]:
         return {"name": "六维", "value": v, "icon_src": ""}
 
     return {
-        "title": "<示例玩家>#0000",
+        "title": "星海拾荒者#7421",
         "banner_emblem_src": "",
         "player_meta": {"light": "550", "rank": "7", "class_label": "术士",
                         "last_played": "20小时前"},
@@ -893,7 +893,7 @@ def class_exotic() -> dict[str, Any]:
 def loadout() -> dict[str, Any]:
     return _simple(
         "当前配装", "全部职业 · 当前配装", ["3 个职业", "六维总和 1396", "装备 + 模组 + 特性"], "LOADOUT · all classes",
-        player_name="<示例玩家>#0000",
+        player_name="星海拾荒者#7421",
         sections=[
             {
                 "class_label": "术士", "light": 548,
@@ -948,7 +948,7 @@ def loadout() -> dict[str, Any]:
 
 def red_frame() -> dict[str, Any]:
     return _simple(
-        "<示例玩家>#0000", "进行中 4 / 已完成 9", ["赛季 24", "深渊武器"], "RED FRAME · progress",
+        "星海拾荒者#7421", "进行中 4 / 已完成 9", ["赛季 24", "深渊武器"], "RED FRAME · progress",
         banner_emblem_src="",
         player_meta={"light": "548", "rank": "7", "last_played": "14小时前"},
         groups=[
@@ -1070,7 +1070,7 @@ def vault_search() -> dict[str, Any]:
         return {"name": name, "value": value, "icon_src": ""}
 
     return _simple(
-        "<示例玩家>#0000",
+        "星海拾荒者#7421",
         "仓库 + 3 个角色 · 共命中 2 件",
         ["命中 2 件", "耗时 1.8s"],
         "VAULT SEARCH · summary",

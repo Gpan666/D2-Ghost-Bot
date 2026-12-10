@@ -728,7 +728,7 @@ async def get_profile_summary(
 
     为什么要单独一个组件：*守护者等级*（Guardian Rank）只在这里（profile.data.
     currentGuardianRank），组件 200 的 guardianRank 字段实测为 null（2026-09-22）。
-    名字取 bungieGlobalDisplayName（"<示例玩家>"）+ code（8436），
+    名字取 bungieGlobalDisplayName（"星海拾荒者"）+ code（8436），
     与用户平时输入的「名字#数字」一致；displayName 是游戏内改名后的角色名，作为补充。
 
     公开组件，无 token 也能查；失败返回 {}（调用方降级，不让装饰性数据打死指令）。

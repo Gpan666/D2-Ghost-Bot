@@ -14,6 +14,72 @@
 - QQ 开放平台 Webhook 接入（Ed25519 签名校验）
 - Nginx 路径分发：Webhook 与 OAuth 回调共用一个域名
 
+## 效果预览
+
+以下卡片均由 `core/card_samples.py` 的离线示例数据渲染，玩家名为虚构，不涉及真实账号。
+
+### PVP 生涯（`/PVP`）
+
+![PVP 生涯卡片](docs/screenshots/pvp_card.png)
+
+### 突袭统计（`/raid`）
+
+![突袭统计卡片](docs/screenshots/raid_card.png)
+
+### 地牢统计（`/地牢`）
+
+![地牢统计卡片](docs/screenshots/dungeon_card.png)
+
+### 周常进度（`/周常`）
+
+![周常进度卡片](docs/screenshots/weekly_card.png)
+
+### 武器筛选（`/武器筛选`）
+
+![武器筛选卡片](docs/screenshots/weapon_filter_card.png)
+
+### Perk 查询（`/perk查询`）
+
+![Perk 查询卡片](docs/screenshots/perk_card.png)
+
+### 生涯总览（`/生涯`）
+
+![生涯总览卡片](docs/screenshots/career_card.png)
+
+### 称号与封印（`/称号`）
+
+![称号卡片](docs/screenshots/titles_card.png)
+
+<details>
+<summary>点击查看全部指令列表</summary>
+
+| 指令 | 别名 | 功能 |
+|---|---|---|
+| `/武器` | — | 按名称查武器卡片 |
+| `/武器筛选` | `/筛选武器`、`/筛选` | 按属性筛选武器 |
+| `/perk查询` | `/perk`、`/特性查询` | 特性资料与拥有该特性的武器 |
+| `/raid` | `/突袭` | 团队突袭统计 |
+| `/地牢` | `/dungeon` | 地牢统计 |
+| `/智谋` | `/gambit` | 智谋生涯统计 |
+| `/PVP` | `/pvp`、`/熔炉` | 熔炉竞技场统计 |
+| `/生涯` | `/career` | 生涯总览 |
+| `/周常` | `/weekly` | 周常进度 |
+| `/称号` | `/titles`、`/封印` | 称号与封印 |
+| `/热力图` | `/heatmap` | 游玩时长热力图 |
+| `/护甲` | `/armor` | 护甲查询 |
+| `/套装查询` | `/armorset` | 套装查询 |
+| `/职业金` | `/zyn`、`/异域护甲` | 职业异域护甲 |
+| `/配装` | `/loadout` | 配装查询 |
+| `/仓库搜索` | `/vault`、`/仓库` | 仓库搜索 |
+| `/红框` | `/redframe` | 红框武器 |
+| `/红框获取` | `/redframeguide` | 红框获取指南 |
+| `/老九` | `/xur` | 周末商人 |
+| `/绑定` | `/bind` | 绑定 Bungie 账号 |
+| `/解绑` | `/unbind` | 解绑账号 |
+| `/我的绑定` | `/mybind` | 查看绑定状态 |
+
+</details>
+
 ## 目录结构
 
 ```
