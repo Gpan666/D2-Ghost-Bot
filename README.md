@@ -116,7 +116,21 @@ docker compose ps                # STATUS 应为 healthy
 docker compose logs -f
 ```
 
-### 3. 配置 QQ 开放平台
+### 3. 选择接入方式
+
+QQ 开放平台官方机器人支持两种事件接入方式，二选一：
+
+| 方式 | 需要公网域名 | 原理 | 适用场景 |
+|---|---|---|---|
+| **Webhook**（本项目默认） | ✅ 需要 | QQ 服务器主动把事件 POST 到你的回调地址 | 有域名/反代，配置一次即可 |
+| **WebSocket** | ❌ 不需要 | 机器人启动后主动连接 QQ 网关 `wss://api.sgroup.qq.com` | 内网环境、无公网 IP |
+
+> **重要：WebSocket 只能省掉 QQ 事件的公网回调，省不掉 Bungie OAuth 的回调。**
+> `/绑定` 功能需要 Bungie 在用户授权后跳回 `DESTINY_OAUTH_REDIRECT_URI`，
+> 这个地址必须是公网 HTTPS。所以只要用到账号绑定，仍然需要一个域名 + 反代来接收 `/callback`。
+> 如果完全不用绑定功能，则 WebSocket 模式下可以不需要任何公网资源。
+
+#### 方式 A：Webhook（默认）
 
 在 QQ 开放平台 → 开发设置 → 事件订阅与回调：
 
@@ -129,11 +143,35 @@ docker compose logs -f
 反向代理需把以下路径转发到本机：
 
 - `/qq/webhook` → `http://127.0.0.1:18080`
-- `/callback` → `http://127.0.0.1:18765`
+- `/callback` → `http://127.0.0.1:18765`（Bungie OAuth 用）
 
 > 回调校验排障：官方会先发 op=13 验证请求，适配器用 `QQ_BOTS.secret` 派生 Ed25519 私钥签名回包。若显示"回调校验失败"，检查域名路径是否逐字符一致、反代是否转发到 18080、`QQ_BOTS.secret` 是否正确。
 >
 > 自测：`curl -i -X POST http://127.0.0.1:18080/qq/webhook -d '{}'` 应返回应用层 403/400，而不是连接被拒绝。
+
+#### 方式 B：WebSocket（无需 QQ 回调域名）
+
+1. 在 QQ 开放平台 → 开发设置 → 事件订阅与回调，把接入方式改为 **WebSocket**。
+2. 在 `config/.env.prod` 的 `QQ_BOTS` 里，给每个机器人加上 `use_websocket: true`：
+
+   ```json
+   [{"id":"<APPID>","secret":"<APPSECRET>","sandbox":false,"use_websocket":true}]
+   ```
+
+3. 给驱动加 WebSocket 支持。修改 `.env` 的 `DRIVER`，在原有基础上追加 `~websockets`：
+
+   ```
+   DRIVER=~fastapi+~httpx+~websockets
+   ```
+
+4. 重新安装依赖并重启：
+
+   ```bash
+   docker compose build && docker compose up -d
+   ```
+
+> 切到 WebSocket 后，`docker-compose.yml` 里的 Nginx 服务和 18080 端口映射可以保留（不影响），
+> 但不再需要为 `/qq/webhook` 配置反代。若同时使用绑定功能，`/callback` 的反代仍需保留。
 
 ## 日常维护
 
