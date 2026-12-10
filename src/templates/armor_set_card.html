@@ -1,0 +1,405 @@
+{#
+  护甲套装查询卡片（/套装查询）
+
+  变量（见 plugins/armor_set.py）：
+    title/subtitle/chips/screenshot_src/footer_left/footer_right  —— 通用头部（复用 base_card.css 的 .banner）
+    keyword / total / group_count
+    groups: [{source, aliases:[str], sets:[
+                {name, category, tags:[str],
+                 two_piece:{name, desc, desc_html},
+                 four_piece:{name, desc, desc_html}}]}]
+
+  版式（2026-09-29 按需求改版）：
+    · 命中**多个**套装 → 按来源分组，**每个套装都展开** 2/4 件完整效果
+    · 命中**单个**套装 → 同样展开（不显示来源分组头）
+    · 描述里的关键词着色 **完全按资料台的 CSS**（下方「逐字复制区」），不自造颜色
+
+  ⚠️ `desc_html` 是抓取时白名单净化过的 HTML 片段（保留 `cond/el-*/enemy/orb/term/...` 等着色 class），
+     因此这里必须 `| safe` 输出，并且容器要带 `bonus-body` class 以命中资料台的 `:is(...) .bonus-body .cond` 规则。
+#}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<style>{{ base_css|safe }}</style>
+<style>
+  /* =====================================================================
+     A. 本卡片自身样式
+     ===================================================================== */
+  :root {
+    --theme: #ceae33;
+    --theme-bg: rgba(206, 174, 51, 0.14);
+    --theme-line: rgba(206, 174, 51, 0.40);
+    --rarity-color: #ceae33;
+    --banner-ph-1: #4a3f14;
+    --banner-ph-2: #000000;
+  }
+
+  /* 来源分组头（多命中时才出现） */
+  .src-head { display: flex; align-items: baseline; gap: 8px; margin: 0 0 10px; }
+  .src-head:not(:first-child) { margin-top: 22px; }
+  .sh-src { font-size: 15px; font-weight: 800; color: var(--theme); }
+  .sh-alias { font-size: 10px; color: var(--text-faint); }
+  .sh-n { font-size: 10px; color: var(--text-faint); margin-left: auto; }
+
+  /* 套装卡：rgba(255,255,255,0.05) 背景块，套装间距 16px */
+  .set-card {
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 12px 13px 13px;
+    margin-bottom: 16px;
+  }
+  .set-card:last-child { margin-bottom: 4px; }
+  .sc-head { display: flex; align-items: baseline; gap: 9px; flex-wrap: wrap; margin-bottom: 10px; }
+  .sc-name { font-size: 16px; font-weight: 800; color: var(--text); letter-spacing: .02em; }
+  .sc-name-lg { font-size: 18px; }
+  .sc-cat {
+    font-size: 10px; font-weight: 700; color: var(--theme);
+    border: 1px solid var(--theme-line); background: var(--theme-bg);
+    border-radius: 4px; padding: 2px 7px;
+  }
+  .sc-tags { display: flex; flex-wrap: wrap; gap: 5px; }
+  .tg {
+    font-size: 12px; color: var(--text-dim);
+    background: rgba(0, 0, 0, 0.22); border: 1px solid var(--line);
+    border-radius: 4px; padding: 1px 6px;
+  }
+  .sc-src {
+    font-size: 12px; font-weight: 700; color: var(--theme);
+    border: 1px solid var(--theme-line); background: var(--theme-bg);
+    border-radius: 4px; padding: 1px 6px;
+  }
+
+  /* 单条效果块 */
+  .bonus { border-left: 3px solid var(--theme); padding-left: 10px; }
+  .bonus + .bonus { margin-top: 10px; }
+  .bn-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 5px; }
+  .bn-piece {
+    flex: 0 0 auto;
+    font-size: 10px; font-weight: 800; color: #1a1f27;
+    background: var(--theme); border-radius: 4px; padding: 2px 7px;
+    letter-spacing: .04em;
+  }
+  .bn-name { font-size: 14px; font-weight: 700; color: var(--theme); }
+
+  /* 描述容器：同时挂 bonus-body，让资料台的 `:is(...) .bonus-body .cond` 规则命中 */
+  .bn-desc { font-size: 13px; line-height: 1.75; }
+
+  .empty { text-align: center; color: var(--text-dim); font-size: 13px; padding: 26px 0; }
+
+  /* =====================================================================
+     B. ★ 以下**逐字复制自资料台**（颜色一律以原文为准，未做任何改动）
+        来源①：https://starside.work/assets/site.css
+               —— :root 变量声明 + 关键词着色规则 + .cond/.note/.kind/.unsure
+        来源②：https://starside.work/armor-sets/style.css
+               —— .term；以及 .bonus-body 的段落/列表/加粗排版规则
+        （变量声明逐字保留，仅去掉了源码里的空行。）
+        ⚠️ 该 :root 里的 `--accent` 会覆盖 base_card.css 的同名变量 ——
+           本卡片不使用 --accent，故无影响。
+     ===================================================================== */
+  :root {
+    --ink: #0b0d14;
+    --ink-lift: #0e1119;
+    --panel-a: #161b28;
+    --panel-b: #12151f;
+    --bone-hi: #f4f1e8;
+    --bone: #e6e2d6;
+    --bone-dim: #9aa0ac;
+    --bone-faint: #5b6472;
+    --hair: #2a3040;
+    --g-1: #f9837c;
+    --g-2: #ff9669;
+    --g-3: #ffa956;
+    --g-4: #ffbb48;
+    --g-5: #efcb47;
+    --g-6: #d5d855;
+    --g-7: #b2e16e;
+    --g-8: #85e589;
+    --hair-lit: #3c4457;
+    --font-disp: "Chakra Petch", "PingFang SC", "Noto Sans SC", sans-serif;
+    --font-body: ui-monospace, "SF Mono", SFMono-Regular, Menlo, "PingFang SC", "Noto Sans SC", sans-serif;
+    --font-cn: "PingFang SC", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+    --font-read: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", "PingFang SC", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+    --c-arc: #5fd8e0;
+    --c-stasis: #7fb4ff;
+    --c-void: #c08cff;
+    --c-strand: #7fdc86;
+    --c-solar: #ffb35c;
+    --c-kinetic: #eef7f2;
+    --c-prism: #f58fc8;
+    --c-artifact: #20c4b0;
+    --c-legend: #cf4a9c;
+    --c-exotic: #fcb70a;
+    --c-orb: #dbc46a;
+    --c-stack: #dbc46a;
+    --c-charge: #2f9fd6;
+    --c-ammo: #cc44ff;
+    --c-ammo-special: #3ff24f;
+    --c-health: #41b349;
+    --c-enemy: #d94452;
+    --c-term: #d6c39a;
+    --c-perk: #f9e9cd;
+    --c-buff: #2f9fd6;
+    --c-bar-red: #ff8e86;
+    --c-bar-orange: #ffb35c;
+    --c-bar-yellow: #f2ce5b;
+    --c-debuff: #a2848c;
+    --c-unsure: #a2848c;
+    --c-pvp: #ee2746;
+    --c-note: #eea6b7;
+    --el-arc: var(--c-arc);
+    --deb-arc: var(--c-arc);
+    --el-stasis: var(--c-stasis);
+    --deb-stasis: var(--c-stasis);
+    --el-void: var(--c-void);
+    --deb-void: var(--c-void);
+    --el-strand: var(--c-strand);
+    --deb-strand: var(--c-strand);
+    --el-solar: var(--c-solar);
+    --deb-solar: var(--c-solar);
+    --el-kinetic: var(--c-kinetic);
+    --el-prismatic: var(--c-prism);
+    --ammo-heavy: var(--c-ammo);
+    --ammo-special: var(--c-ammo-special);
+    --enemy: var(--c-enemy);
+    --pickup: var(--c-charge);
+    --buff: var(--c-buff);
+    --orb: var(--c-orb);
+    --stack: var(--c-stack);
+    --armor-charge: var(--c-charge);
+    --exotic: var(--c-exotic);
+    --health: var(--c-health);
+    --debuff: var(--c-debuff);
+    --note: var(--c-note);
+    --pvp: var(--c-pvp);
+    --kind: var(--c-legend);
+    --unsure: var(--c-unsure);
+    --stick: 45px;
+    --tint-1: #ffffff04;
+    --tint-2: #ffffff05;
+    --tint-3: #ffffff09;
+    --head-fill: #ffffff06;
+    --row-hover: #ffffff0b;
+    --field-fill: #ffffff0d;
+    --au-aegis: #3d8bff;
+    --au-lgpig: #ea6c96;
+    --halo-both: conic-gradient(var(--c-arc), var(--c-solar), var(--c-void), var(--c-stasis),
+      var(--c-strand), var(--c-prism), var(--c-arc));
+    --accent: var(--c-arc);
+    --accent-warm: var(--c-solar);
+    --grid: #ffffff06;
+    --atmo: linear-gradient(180deg, #12172a, #0b0d1400);
+    --wrap: 1060px;
+    --min: 0px;
+  }
+
+  :is(.mod-desc, .gen td, .bonus-body) .cond {
+    position: relative;
+    padding-left: 14px;
+    color: var(--bone-dim);
+    font-size: 13px;
+  }
+
+  :is(.mod-desc, .gen td, .bonus-body) .cond::before {
+    content: "";
+    position: absolute;
+    left: 1px;
+    top: .55em;
+    width: 5px;
+    height: 5px;
+    border: 1px solid var(--bone-faint);
+    transform: rotate(45deg);
+  }
+
+  .el-arc, .deb-arc, .el-stasis, .deb-stasis, .enemy, .el-void, .ammo-heavy,
+  .el-strand, .deb-strand, .ammo-special, .el-solar, .deb-solar, .el-kinetic, .el-prismatic,
+  .deb-void, .pickup, .orb, .stack, .armor-charge, .health,
+  .exotic, .buff, .debuff,
+  .bar-red, .bar-orange, .bar-yellow {
+    font-weight: 600;
+  }
+
+  .el-arc { color: var(--el-arc); }
+  .deb-arc { color: var(--deb-arc); }
+  .el-stasis { color: var(--el-stasis); }
+  .deb-stasis { color: var(--deb-stasis); }
+  .enemy { color: var(--enemy); }
+  .el-void { color: var(--el-void); }
+  .ammo-heavy { color: var(--ammo-heavy); }
+  .ammo-special { color: var(--ammo-special); }
+  .el-strand { color: var(--el-strand); }
+  .deb-strand { color: var(--deb-strand); }
+  .el-solar { color: var(--el-solar); }
+  .deb-solar { color: var(--deb-solar); }
+  .el-kinetic { color: var(--el-kinetic); }
+  .el-prismatic { color: var(--el-prismatic); }
+  .deb-void { color: var(--deb-void); }
+  .pickup { color: var(--pickup); }
+  .orb { color: var(--orb); }
+  .stack { color: var(--stack); }
+  .armor-charge { color: var(--armor-charge); }
+  .health { color: var(--health); }
+  .exotic { color: var(--exotic); }
+  .buff { color: var(--buff); }
+  .debuff { color: var(--debuff); }
+
+  .art-perk { color: var(--c-artifact); }
+
+  .perk { color: var(--c-perk); }
+
+  .bar-red { color: var(--c-bar-red); }
+  .bar-orange { color: var(--c-bar-orange); }
+  .bar-yellow { color: var(--c-bar-yellow); }
+
+  .pvp { color: var(--pvp); }
+
+  .note { color: var(--note); font-weight: 400; }
+
+  .kind { color: var(--kind); font-weight: 400; }
+
+  .unsure {
+    color: var(--unsure);
+    font-weight: 400;
+    border-bottom: 1px dotted color-mix(in srgb, var(--unsure) 55%, transparent);
+  }
+
+  .term {
+    color: var(--c-term);
+    font-weight: 600;
+  }
+
+  .bonus-body b { color: var(--bone-hi); font-weight: 600; }
+
+  .bonus-body .cond b { color: var(--bone); }
+
+  .bonus-body p { margin: 0 0 .75em; }
+
+  .bonus-body p:last-child { margin-bottom: 0; }
+
+  .bonus-body ul {
+    margin: 0 0 .85em;
+    padding: 0;
+    list-style: none;
+  }
+
+  .bonus-body ul:last-child { margin-bottom: 0; }
+
+  .bonus-body li {
+    position: relative;
+    padding-left: 15px;
+  }
+
+  .bonus-body li::before {
+    content: "";
+    position: absolute;
+    top: .85em;
+    left: 0;
+    width: 7px;
+    height: 1px;
+    background: var(--hair-lit);
+  }
+
+  .bonus-body code {
+    padding: 1px 6px;
+    color: var(--bone-hi);
+    font-family: var(--font-body);
+    font-size: .92em;
+    background: #ffffff08;
+  }
+
+  .bonus-body strong {
+    display: inline-block;
+    margin-bottom: .3em;
+    color: var(--note);
+    font-family: var(--font-cn);
+    font-size: 12.5px;
+    font-weight: 600;
+    letter-spacing: .04em;
+  }
+
+  /* =====================================================================
+     C. 卡片适配覆盖（**唯一非资料台原文的一小块**）
+        资料台 .bonus-body 有 `padding-left: 58px`（给它自己 44px 图标列留位）+ 14px 字号；
+        本卡片没有图标列、字号按需求用 13px ⇒ 这里覆盖这两项。
+        **颜色不动**（用资料台的 --bone，与它 body 的 color 一致）。
+     ===================================================================== */
+  .bn-desc.bonus-body {
+    padding-left: 0;
+    font-size: 13px;
+    line-height: 1.75;
+    color: var(--bone);
+  }
+</style>
+</head>
+<body>
+<div class="card">
+
+  <div class="rarity-bar"></div>
+
+  <div class="banner">
+    {% if screenshot_src is defined and screenshot_src %}
+      <img class="banner-bg" src="{{ screenshot_src }}" alt="">
+    {% else %}
+      <div class="banner-bg banner-placeholder"></div>
+    {% endif %}
+    <div class="banner-overlay"></div>
+    <div class="banner-content">
+      <h1 class="title">{{ title }}</h1>
+      {% if subtitle %}<p class="subtitle">{{ subtitle }}</p>{% endif %}
+      {% if chips %}
+        <div class="chips">
+          {% for chip in chips %}<span class="chip{% if loop.first %} chip-theme{% endif %}">{{ chip }}</span>{% endfor %}
+        </div>
+      {% endif %}
+    </div>
+  </div>
+
+  {% set solo = (groups | length == 1 and groups[0].sets | length == 1) %}
+  {% if groups %}
+  <div class="section" style="padding-top:18px">
+    {% for g in groups %}
+      {% set multi_group = (groups | length) > 1 %}
+      {% if multi_group %}
+        <div class="src-head">
+          <span class="sh-src">{{ g.source }}</span>
+          {% if g.aliases %}<span class="sh-alias">{{ g.aliases | join(' · ') }}</span>{% endif %}
+          <span class="sh-n">{{ g.sets | length }} 套</span>
+        </div>
+      {% endif %}
+
+      {% for s in g.sets %}
+        <div class="set-card">
+          <div class="sc-head">
+            <span class="sc-name{% if solo %} sc-name-lg{% endif %}">{{ s.name }}</span>
+            {% if solo %}
+              {% if s.category %}<span class="sc-cat">{{ s.category }}</span>{% endif %}
+              {% if g.source %}<span class="sc-src">{{ g.source }}</span>{% endif %}
+            {% endif %}
+            <span class="sc-tags">{% for t in s.tags %}<span class="tg">{{ t }}</span>{% endfor %}</span>
+          </div>
+
+          <div class="bonus">
+            <div class="bn-head"><span class="bn-piece">2 件</span><span class="bn-name">{{ s.two_piece.name }}</span></div>
+            <div class="bn-desc bonus-body">{{ s.two_piece.desc_html | safe }}</div>
+          </div>
+          <div class="bonus">
+            <div class="bn-head"><span class="bn-piece">4 件</span><span class="bn-name">{{ s.four_piece.name }}</span></div>
+            <div class="bn-desc bonus-body">{{ s.four_piece.desc_html | safe }}</div>
+          </div>
+        </div>
+      {% endfor %}
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="section" style="padding-top:18px"><div class="empty">没有匹配的护甲套装</div></div>
+  {% endif %}
+
+  <div class="footer">
+    <span>{{ footer_left }}</span>
+    <span>{{ footer_right }}</span>
+  </div>
+
+</div>
+</body>
+</html>

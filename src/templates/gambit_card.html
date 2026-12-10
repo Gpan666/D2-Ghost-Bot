@@ -1,0 +1,269 @@
+{#
+  智谋卡片（/智谋）—— 四模块版式（2026-09-23 依用户参考图重做）
+
+  变量（组装方 core/player_stats.build_gambit_card_data）：
+    banner_emblem_src / player_meta / chips / title / footer_*：外壳（与 /raid 同款名片）
+    core:         [{label, value}] × 4        大数字：总局数/胜率/KD/KDA
+    details:      [{label, value}] × 6        小数据格：连胜/战绩/时长/场均三连
+    achievements: [{name, desc, icon_src, done, progress}]  智谋成就（只含可多次完成的，progress = 「N 次」）
+    matches:      [{mode_icon_src, mode, map, win, result, sub, stat1, stat2,
+                    guns:[{name, icon_src, kills}], time}]  最近对局（新模式版式）
+
+  布局：名片 → 智谋成就 → 生涯数据（大数字 + 小格）→ 最近对局。
+#}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<style>{{ base_css|safe }}</style>
+<style>
+  :root {
+    --theme: #4fc08d;
+    --theme-bg: rgba(79, 192, 141, 0.14);
+    --theme-line: rgba(79, 192, 141, 0.40);
+    --rarity-color: #4fc08d;
+    --banner-ph-1: #17402f;
+    --banner-ph-2: #000000;
+    --win: #6fd08c;
+    --loss: #d06a6a;
+  }
+
+  .core {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 12px 14px;
+  }
+  .core .stripe { width: 100%; }
+  .core .label { font-size: 11px; color: var(--text-faint); margin-bottom: 6px; }
+  .core .value { font-size: 24px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+
+  .detail {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 9px 12px;
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .detail .d-label { font-size: 12px; color: var(--text-dim); white-space: nowrap; }
+  .detail .d-value { font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+  /* ---- 模块二：成就网格（2 列，达成高亮 / 未达成置灰） ---- */
+  /* 成就网格：条数自适应（用户 2026-09-24）——
+     ≤4 条 → 一条排开（3 列或 4 列）；6 条 → 两排（每排 3）。
+     ⚠️ 列数是行内 style 写进 .achs 的（见下方模板），这里只放公共样式。 */
+  .achs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .ach {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    background: var(--theme-bg);
+    border: 1px solid var(--theme-line);
+    border-radius: 8px;
+    padding: 9px 10px;
+  }
+  .ach.off { background: var(--panel); border-color: var(--line); filter: grayscale(1); opacity: 0.62; }
+  .ach img { width: 34px; height: 34px; border-radius: 6px; flex: none; }
+  .ach .a-body { min-width: 0; flex: 1; }
+  .ach .a-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+  .ach .a-name { font-size: 14px; font-weight: 700; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ach.off .a-name { color: var(--text-dim); }
+  /* 完成次数（用户 2026-09-24 定稿）：**只显示次数**，1 次也写「1 次」，
+     不再出现「已达成 / 已完成」，也不再显示「进度/目标」。 */
+  .ach .a-prog { flex: none; font-size: 19px; font-weight: 700; color: var(--theme); font-variant-numeric: tabular-nums; line-height: 1; }
+  .ach.off .a-prog { color: var(--text-faint); font-size: 13px; }
+  .ach .a-desc { font-size: 11px; color: var(--text-faint); line-height: 1.45; margin-top: 2px;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+  /* 4 列（只有 4 条时的一条排开）：格子窄，图标/字号/描述行数一起收一号，
+     否则「黑暗纪元军械库」这种长名会被省略号吃掉一半。 */
+  .achs.compact .ach { gap: 8px; padding: 8px 8px; }
+  .achs.compact .ach img { width: 28px; height: 28px; border-radius: 5px; }
+  .achs.compact .a-name { font-size: 12.5px; }
+  .achs.compact .a-prog { font-size: 16px; }
+  .achs.compact .a-desc { font-size: 10px; -webkit-line-clamp: 3; }
+
+  /* ---- 模块四：最近对局（用户 2026-09-24 定稿，对齐 PVP 战绩参考图）----
+     每行 = [模式logo / 相对时间] [模式名 / 地图名] [胜负 / 时长] [萤光存入 / 入侵击杀] [武器①②]
+     ⚠️ 「萤光存入 + 入侵击杀」是用户选定的 KDA 替代口径（PGCR extended.values）。 */
+  .matches { display: flex; flex-direction: column; gap: 6px; }
+  .mrow {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 8px 12px;
+  }
+  .mrow .col { display: flex; flex-direction: column; justify-content: center; min-width: 0; }
+  .mrow .c-logo { flex: 0 0 56px; align-items: center; gap: 3px; }
+  .mrow .c-logo img { width: 30px; height: 30px; }
+  .mrow .c-logo .when { font-size: 10px; color: var(--text-faint); white-space: nowrap; }
+  .mrow .c-mode { flex: 0 0 96px; gap: 2px; }
+  .mrow .c-mode .mode { font-size: 14px; font-weight: 700; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mrow .c-mode .map { font-size: 11px; color: var(--text-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mrow .c-res { flex: 0 0 60px; align-items: flex-start; gap: 3px; }
+  .mrow .badge { font-size: 11px; font-weight: 700; color: #fff; border-radius: 4px; padding: 1px 8px; white-space: nowrap; }
+  .mrow.won .badge { background: #3d8b57; }
+  .mrow.lost .badge { background: #8e3f45; }
+  .mrow .c-res .sub { font-size: 11px; color: var(--text-dim); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .mrow .c-stat { flex: 0 0 104px; gap: 2px; }
+  .mrow .c-stat .s1 { font-size: 14px; font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .mrow .c-stat .s2 { font-size: 11px; font-weight: 700; color: var(--theme); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .mrow .guns { flex: 1 1 auto; display: flex; gap: 10px; min-width: 0; }
+  .mrow .gun { display: flex; align-items: center; gap: 7px; min-width: 0; flex: 1 1 0; }
+  .mrow .gun > div { min-width: 0; }
+  .mrow .gun img { width: 32px; height: 32px; border-radius: 4px; flex: none; }
+  .mrow .gun .g-name { font-size: 12.5px; font-weight: 700; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mrow .gun .g-kill { font-size: 11px; color: var(--text-dim); font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+<div class="card">
+
+  <div class="rarity-bar"></div>
+
+  {# ---------- 模块一：名片 + ID ---------- #}
+  <div class="banner banner-id">
+    {% if banner_emblem_src is defined and banner_emblem_src %}
+      <img class="banner-bg" src="{{ banner_emblem_src }}" alt="">
+    {% else %}
+      <div class="banner-bg banner-placeholder"></div>
+    {% endif %}
+    <div class="banner-overlay"></div>
+    <div class="banner-content">
+      {% set meta = player_meta if player_meta is defined else {} %}
+      {# 玩家名片（统一规格）：方图 48 + 守护者名 16px + 等级/光等/上次在线 11px，
+         高 64px、宽随内容自适应，不加边框 #}
+      <div class="bid">
+        {% if banner_emblem_src is defined and banner_emblem_src %}
+          <span class="bid-avatar"><img src="{{ banner_emblem_src }}" alt=""></span>
+        {% endif %}
+        <div class="bid-text">
+          <div class="bid-name">{{ title }}</div>
+          {% if meta %}
+            <div class="bid-meta bid-meta-rank">守护者等级： {% if meta.get('rank') and meta.get('rank') != '0' %}{{ meta['rank'] }}级{% else %}—{% endif %}</div>
+            {% if meta.get('last_played') %}<div class="bid-meta bid-meta-time">上次在线： {{ meta['last_played'] }}</div>{% endif %}
+          {% elif subtitle %}
+            <div class="bid-meta">{{ subtitle }}</div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  {% if subtitle is defined and subtitle and meta %}<div class="banner-sub">{{ subtitle }}</div>{% endif %}
+
+  {# chips 放不进 474×96 的玩家名片，移到名片下方一行（与卡片内边距对齐） #}
+  {% if chips %}
+  <div class="banner-chips">
+    {% for chip in chips %}<span class="chip{% if loop.first %} chip-rarity{% endif %}">{{ chip }}</span>{% endfor %}
+  </div>
+  {% endif %}
+
+  {# ---------- 模块二：智谋成就（只留可多次完成的，显示完成次数） ----------
+     布局（用户 2026-09-24）：≤4 条 → 一条排开（几条就几列）；5~6 条 → 每排 3 个（两排）。 #}
+  {% if achievements %}
+  {% set a_n = achievements | length %}
+  {% set a_cols = a_n if a_n <= 4 else 3 %}
+  <div class="section" style="padding-top:16px">
+    <div class="section-title">智谋成就 · 完成次数</div>
+    <div class="achs{% if a_cols == 4 %} compact{% endif %}"
+         style="grid-template-columns: repeat({{ a_cols }}, 1fr)">
+      {% for item in achievements %}
+        <div class="ach{% if not item.done %} off{% endif %}">
+          {% if item.icon_src %}<img src="{{ item.icon_src }}" alt="">{% endif %}
+          <div class="a-body">
+            <div class="a-top">
+              <span class="a-name" title="{{ item.name }}">{{ item.name }}</span>
+              {% if item.progress %}<span class="a-prog">{{ item.progress }}</span>{% endif %}
+            </div>
+            <div class="a-desc">{{ item.desc }}</div>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+  {# ---------- 模块三：生涯数据 ---------- #}
+  {% if core %}
+  <div class="section">
+    <div class="section-title">生涯数据</div>
+    <div class="grid-4">
+      {% for item in core %}
+        <div class="core">
+          <div class="stripe"></div>
+          <div class="label">{{ item.label }}</div>
+          <div class="value">{{ item.value }}</div>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+  {% if details %}
+  <div class="section">
+    <div class="grid-3">
+      {% for item in details %}
+        <div class="detail">
+          <span class="d-label">{{ item.label }}</span>
+          <span class="d-value">{{ item.value }}</span>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+  {# ---------- 模块四：最近 20 场 ---------- #}
+  {% if matches %}
+  <div class="section">
+    <div class="section-title">最近对局 · {{ matches | length }} 场</div>
+    <div class="matches">
+      {% for m in matches %}
+        <div class="mrow {{ 'won' if m.win else 'lost' }}">
+          <div class="col c-logo">
+            {% if m.mode_icon_src %}<img src="{{ m.mode_icon_src }}" alt="">{% endif %}
+            <span class="when">{{ m.time }}</span>
+          </div>
+          <div class="col c-mode">
+            <span class="mode">{{ m.mode }}</span>
+            <span class="map">{{ m.map }}</span>
+          </div>
+          <div class="col c-res">
+            <span class="badge">{{ m.result }}</span>
+            <span class="sub">{{ m.sub }}</span>
+          </div>
+          <div class="col c-stat">
+            <span class="s1">{{ m.stat1 }}</span>
+            <span class="s2">{{ m.stat2 }}</span>
+          </div>
+          <div class="guns">
+            {% for g in m.guns %}
+              <div class="gun">
+                {% if g.icon_src %}<img src="{{ g.icon_src }}" alt="">{% endif %}
+                <div>
+                  <div class="g-name" title="{{ g.name }}">{{ g.name }}</div>
+                  <div class="g-kill">击杀 {{ g.kills }}</div>
+                </div>
+              </div>
+            {% endfor %}
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="footer">
+    <span>{{ footer_left }}</span>
+    <span>{{ footer_right }}</span>
+  </div>
+
+</div>
+</body>
+</html>

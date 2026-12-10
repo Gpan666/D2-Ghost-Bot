@@ -1,0 +1,85 @@
+# ===========================================================================
+# 机灵大哥 · Docker 编排
+#
+# 部署编排文件：docker-compose.yml
+#
+# 适配层：QQ 开放平台官方机器人 · Webhook 模式
+#
+# 两个服务：
+#   jiling-bot —— NoneBot2 主程序（18080 + 18765）
+#   qqbot-nginx  —— 路径分发（18888），把 /qq/webhook 和 /callback 分到不同端口
+# ===========================================================================
+
+services:
+  qqbot-jiling:
+    container_name: qqbot-jiling
+    image: qqbot-jiling:0.1.0
+
+    build:
+      context: ./src
+      dockerfile: ./Dockerfile
+      args:
+        PIP_INDEX_URL: https://mirrors.aliyun.com/pypi/simple/
+
+    user: "1000:1000"
+    working_dir: /app
+    restart: always
+
+    dns:
+      - 223.5.5.5
+      - 119.29.29.29
+
+    environment:
+      TZ: Asia/Shanghai
+      ENVIRONMENT: prod
+      PYTHONUNBUFFERED: "1"
+      PYTHONDONTWRITEBYTECODE: "1"
+
+    ports:
+      - "18080:8080"    # NoneBot 主服务
+      - "18765:18765"   # Bungie OAuth 回调（容器内端口与宿主端口已统一为 18765）
+
+    volumes:
+      - ./src:/app:ro
+      - ./config:/app/config
+      - ./data:/app/data
+      - ./logs:/app/logs
+
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import socket; socket.create_connection(('127.0.0.1', 8080), 3).close()"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # ---- Nginx 路径分发 ------------------------------------------------------
+  # 作用：把同一个域名下的不同路径，转发到不同后端端口。
+  #   /qq/webhook  -> <NAS_LAN_IP>:18080
+  #   /callback    -> <NAS_LAN_IP>:18765
+  # Lucky 只需把 <YOUR_DOMAIN> 整体转发到 18888，剩下交给 Nginx。
+  qqbot-nginx:
+    container_name: qqbot-nginx
+    image: nginx:alpine
+    restart: always
+
+    ports:
+      - "18888:80"
+
+    volumes:
+      - ./nginx/conf.d:/etc/nginx/conf.d:ro
+
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "3"

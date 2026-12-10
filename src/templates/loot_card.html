@@ -1,0 +1,121 @@
+{#
+  副本掉落卡片（/掉落）
+
+  变量（示例见 core/card_samples.loot）：
+    weapons: [{name, rarity, icon_src}]
+    armors:  [{name, rarity, icon_src}]
+
+  布局：banner → 武器（grid-3）→ 护甲（grid-3）。
+  两条 section 分开而不是混排：武器/护甲的获取途径与兑换方式不同，
+  混在一起会让"这周该刷什么"这件事变难判断。
+#}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<style>{{ base_css|safe }}</style>
+<style>
+  :root {
+    --theme: #e6a23c;
+    --theme-bg: rgba(230, 162, 60, 0.14);
+    --theme-line: rgba(230, 162, 60, 0.40);
+    --rarity-color: #e6a23c;
+    --banner-ph-1: #4a3414;
+    --banner-ph-2: #000000;
+  }
+
+  .drop {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 12px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .drop .d-name { font-size: 13px; font-weight: 700; line-height: 1.3; }
+  .drop .d-rar { font-size: 10px; margin-top: 3px; }
+
+  .r-exotic { color: #ceae33; }
+  .r-legend { color: #b06bcf; }
+  .r-rare   { color: #5aa9f0; }
+  .r-common { color: #93a1b3; }
+</style>
+</head>
+<body>
+<div class="card">
+
+  <div class="rarity-bar"></div>
+
+  <div class="banner">
+    {% if screenshot_src %}
+      <img class="banner-bg" src="{{ screenshot_src }}" alt="">
+    {% else %}
+      <div class="banner-bg banner-placeholder"></div>
+    {% endif %}
+    <div class="banner-overlay"></div>
+    <div class="banner-content">
+      <h1 class="title">{{ title }}</h1>
+      {% if subtitle %}<p class="subtitle">{{ subtitle }}</p>{% endif %}
+      {% if chips %}
+        <div class="chips">
+          {% for chip in chips %}<span class="chip{% if loop.first %} chip-rarity{% endif %}">{{ chip }}</span>{% endfor %}
+        </div>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if weapons is defined and weapons %}
+  <div class="section" style="padding-top:18px">
+    <div class="section-title">武器</div>
+    <div class="grid-3">
+      {% for w in weapons %}
+        <div class="drop">
+          {% if w.icon_src %}
+            <span class="avatar avatar-square avatar-lg"><img src="{{ w.icon_src }}" alt=""></span>
+          {% else %}
+            <span class="avatar avatar-square avatar-lg">{{ w.name[:1] }}</span>
+          {% endif %}
+          <div style="min-width:0">
+            <div class="d-name">{{ w.name }}</div>
+            {% if w.rarity %}
+              <div class="d-rar {% if w.rarity == '异域' %}r-exotic{% elif w.rarity == '传说' %}r-legend{% elif w.rarity == '稀有' %}r-rare{% else %}r-common{% endif %}">{{ w.rarity }}</div>
+            {% endif %}
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+  {% if armors is defined and armors %}
+  <div class="section">
+    <div class="section-title">护甲</div>
+    <div class="grid-3">
+      {% for a in armors %}
+        <div class="drop">
+          {% if a.icon_src %}
+            <span class="avatar avatar-square avatar-lg"><img src="{{ a.icon_src }}" alt=""></span>
+          {% else %}
+            <span class="avatar avatar-square avatar-lg">{{ a.name[:1] }}</span>
+          {% endif %}
+          <div style="min-width:0">
+            <div class="d-name">{{ a.name }}</div>
+            {% if a.rarity %}
+              <div class="d-rar {% if a.rarity == '异域' %}r-exotic{% elif a.rarity == '传说' %}r-legend{% elif a.rarity == '稀有' %}r-rare{% else %}r-common{% endif %}">{{ a.rarity }}</div>
+            {% endif %}
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="footer">
+    <span>{{ footer_left }}</span>
+    <span>{{ footer_right }}</span>
+  </div>
+
+</div>
+</body>
+</html>

@@ -1,0 +1,72 @@
+# ===========================================================================
+# 机灵大哥 · 依赖清单（Docker 构建时实际安装的清单，唯一来源）
+#
+# 版本策略：全部精确钉住（==），保证 fnOS 上重建镜像得到完全一致的环境。
+# 升级流程：改这里 -> 本地 venv 验证 -> 重建镜像 -> 跑一次冒烟测试。
+# 基础镜像为 python:3.12-slim（飞牛 NAS 为 x86_64，见 Dockerfile）。
+#
+# 适配层：QQ 开放平台官方机器人（nonebot-adapter-qq），**Webhook 模式**。
+#   已彻底移除 nonebot-adapter-onebot（OneBot v11 / NapCatQQ 方案废弃）。
+# ===========================================================================
+
+# ---- NoneBot2 核心 ---------------------------------------------------------
+# [fastapi] ASGI 驱动：Webhook 模式下监听容器 8080，接收 QQ 官方服务器推来的事件
+# [httpx]   Client 驱动：QQ 官方适配器**强制要求**（换 access_token、回发消息）。
+#           ⚠️ DRIVER 必须写成 "~fastapi+~httpx"；只写 "~fastapi" 会在适配器
+#           装配时直接抛 RuntimeError: does not support http client requests
+nonebot2[fastapi,httpx]==2.5.0
+# QQ 开放平台官方适配器。1.7.2 是当前最新发布版，要求 nonebot2>=2.5.0（与本项目一致）。
+# 它自身声明的依赖会被自动带入，无需手工钉版：
+#   yarl<2,>=1.9.0 / cryptography<49,>=43.0.3 / typing-extensions<5,>=4.4.0
+# 其中 cryptography 用于 Webhook 的 Ed25519 验签，是必需依赖。
+nonebot-adapter-qq==1.7.2
+nonebot-plugin-apscheduler==0.5.0
+
+# ---- ASGI 运行时 -----------------------------------------------------------
+# 同时服务两个进程内 ASGI 应用：
+#   1. NoneBot 主服务（容器 8080）——/qq/webhook 由 qq 适配器注册在它上面
+#   2. OAuth 回调服务 core/oauth_server.py（容器 8765）——/callback
+fastapi==0.141.1
+uvicorn[standard]==0.53.0
+
+# ---- 出站 HTTP（QQ 官方 API / Bungie API / OAuth）-------------------------
+httpx[http2]==0.28.1
+python-dotenv==1.2.3
+pydantic==2.13.5
+
+# ---- 数据层：SQLAlchemy 2.x 异步引擎 + SQLite ------------------------------
+# 建表当前由 core/database.py 的 init_db()（create_all）完成；
+# alembic 为后续字段变更时的迁移工具预留。
+SQLAlchemy==2.0.54
+aiosqlite==0.22.1
+alembic==1.20.0
+
+# ---- Bungie API ------------------------------------------------------------
+# 注意：aiobungie 0.5.0 把 aiohttp 钉在 3.13.2、attrs 钉在 25.4.0，
+# 装依赖时不要手工改这两个包的版本，否则会与它的硬约束冲突。
+# 本步的 OAuth 与档案接口刻意用 httpx 直连（对官方文档契约 100% 可控）；
+# aiobungie 留给后续的清单（Manifest）与战绩查询使用。
+aiobungie==0.5.0
+
+# ---- 图片渲染（武器卡 / 老九卡 / raid 卡的公共底座，见 core/img_renderer.py）- ---
+# 版本号于 2026-09-21 查询 PyPI 得到当前最新稳定版（需求里写的 1.49.0 / 3.1.4 已过期）。
+#   playwright 1.63.0  发布 2026-09-15，requires-python >=3.10（本项目 3.12，OK）。
+#     它依赖 pyee>=13,<14 与 greenlet>=3.1.1,<4 —— 与 SQLAlchemy 2.0.54 装的
+#     greenlet 3.x 兼容，不会冲突。
+#     ⚠️ pip 包版本决定 `playwright install chromium` 拉取的 Chromium 版本，
+#        两者必须配套：改这里的版本后必须重建镜像（见 Dockerfile）。
+#   Jinja2 3.1.6  只依赖 MarkupSafe>=2.0，无版本冲突。
+playwright==1.63.0
+jinja2==3.1.6
+
+# ---- 日志与重试 ------------------------------------------------------------
+loguru==0.7.3
+tenacity==9.1.4
+
+# ===========================================================================
+# 开发期依赖（不装进生产镜像，本地用 venv 按需安装）
+#   nb-cli==1.4.3        # NoneBot 官方脚手架
+#   ruff==0.15.0         # 静态检查 + 格式化
+#   pytest==9.0.1        # 单元测试
+#   pytest-asyncio==1.3.0
+# ===========================================================================

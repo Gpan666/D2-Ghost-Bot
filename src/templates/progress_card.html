@@ -1,0 +1,88 @@
+{#
+  本周关卡进度卡片（/进度机器人）
+
+  变量（示例见 core/card_samples.progress）：
+    activities: [{name, pct, text}]  pct 0-100，text 形如 "2 / 3"
+
+  布局：banner → 进度条列表（名称 + 分数 + 横条）。
+  与 weekly_card 的差别：那张用**环形**强调"完成/未完成"，
+  这张用**横条**——进度机器人要一眼横扫全部活动的完成度排序，
+  横条的长度比环的填充角更好横向比较。
+#}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<style>{{ base_css|safe }}</style>
+<style>
+  :root {
+    --theme: #4dd0e1;
+    --theme-bg: rgba(77, 208, 225, 0.14);
+    --theme-line: rgba(77, 208, 225, 0.40);
+    --rarity-color: #4dd0e1;
+    --banner-ph-1: #14454d;
+    --banner-ph-2: #000000;
+  }
+
+  .pg { padding: 11px 0; border-bottom: 1px solid var(--line); }
+  .pg:last-child { border-bottom: none; }
+
+  .pg-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
+  .pg-name { font-size: 13px; font-weight: 700; }
+  .pg-text { font-size: 12px; color: var(--text-dim); font-variant-numeric: tabular-nums; }
+  /* 满进度：分数变主题色 */
+  .pg.done .pg-text { color: var(--theme); font-weight: 700; }
+
+  /* 条底色统一，填充色按完成度分档：满=绿 / ≥50=主题色 / 1-49=橙 / 0=灰 */
+  .pg .bar { height: 8px; }
+</style>
+</head>
+<body>
+<div class="card">
+
+  <div class="rarity-bar"></div>
+
+  <div class="banner">
+    {% if screenshot_src %}
+      <img class="banner-bg" src="{{ screenshot_src }}" alt="">
+    {% else %}
+      <div class="banner-bg banner-placeholder"></div>
+    {% endif %}
+    <div class="banner-overlay"></div>
+    <div class="banner-content">
+      <h1 class="title">{{ title }}</h1>
+      {% if subtitle %}<p class="subtitle">{{ subtitle }}</p>{% endif %}
+      {% if chips %}
+        <div class="chips">
+          {% for chip in chips %}<span class="chip{% if loop.first %} chip-rarity{% endif %}">{{ chip }}</span>{% endfor %}
+        </div>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if activities is defined and activities %}
+  <div class="section" style="padding-top:18px">
+    <div class="section-title">本周关卡</div>
+    {% for act in activities %}
+      <div class="pg{% if act.pct >= 100 %} done{% endif %}">
+        <div class="pg-head">
+          <span class="pg-name">{{ act.name }}</span>
+          <span class="pg-text">{{ act.text }}</span>
+        </div>
+        <div class="bar">
+          <div class="bar-fill {% if act.pct >= 100 %}bar-high{% elif act.pct >= 50 %}{% elif act.pct > 0 %}bar-low{% else %}{% endif %}"
+               style="width:{{ act.pct }}%;{% if act.pct >= 50 and act.pct < 100 %}background:var(--theme){% endif %};{% if act.pct <= 0 %}background:#3a4655{% endif %}"></div>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <div class="footer">
+    <span>{{ footer_left }}</span>
+    <span>{{ footer_right }}</span>
+  </div>
+
+</div>
+</body>
+</html>

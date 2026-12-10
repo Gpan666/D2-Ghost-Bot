@@ -1,0 +1,336 @@
+{#
+  PVP 生涯卡片（/PVP）
+
+  变量（由插件组装，示例见 core/card_samples.pvp）：
+    title / subtitle / chips / screenshot_src / footer_left / footer_right
+    stat_groups:   [{label, value, icon}] 8 个 → grid-4 自动折成两排；icon=自绘SVG data URI
+    achievements:  [{name, unlocked}]      unlocked=False 时 opacity .55
+    kd_chart:      {title, legend:[{name,color}], bars:[{mate,self,foe}]}  高度是 0~100 的百分比
+                   （「近期战绩」柱形图 —— 用户 2026-09-24 明确说**不是**改这里，保持原样）
+    matches:       [{mode_icon_src, mode, map, win, result, sub, stat1, stat2,
+                     guns:[{name, icon_src, kills, precision, pct}], time}]
+                   「最近对局」：取代原「模式明细」，最近 20 把逐把明细，不按模式分组。
+                   每行 = 模式logo+相对时间 / 模式名+地图 / 胜负+比分 / KDA+KD / 武器（爆头/击杀 爆头率%）
+    modes:         [{name, winrate(int), kda, record, icon_src}]
+                   ⚠️ 已**不再渲染**（原「模式明细」被「最近对局」取代）；数据仍在
+                   weekly_stats 里（含赛季聚合与 PGCR 采样），确认不再需要后可整体删除。
+                   保留的另一个原因：winrate 是数字不是 "58%"，模板按阈值上色。
+    weapon_kills:  [{name, icon_src, kills, precision, hs, pct}]
+                   「武器击杀」：**最近 20 把**窗口（与「最近对局」同批），第一把金色高亮；
+                   kills=击杀数、precision=爆头数、hs=爆头率、pct=占该窗口全部武器击杀的比例。
+
+  ⚠️ winrate 为什么必须是数字：模板要按阈值上色（≥50 绿 / 25-49 橙 / 1-24 红 / 0 灰），
+     存成 "58%" 就得在模板里做字符串解析，既脆又难读 —— 展示时拼一个 % 即可。
+#}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<style>{{ base_css|safe }}</style>
+<style>
+  :root {
+    --theme: #ceae33;
+    --theme-bg: rgba(206, 174, 51, 0.14);
+    --theme-line: rgba(206, 174, 51, 0.40);
+    --rarity-color: #ceae33;
+    /* 无徽章时的金色渐变占位 */
+    --banner-ph-1: #4a3a14;
+    --banner-ph-2: #000000;
+  }
+
+  
+  /* ---------- 核心数据格：左图标 + 右大数字 + 名称 + 模式副标签（参考图 V-2） ---------- */
+  .stat-cell { display: flex; align-items: center; gap: 10px; }
+  .stat-ico { flex: 0 0 30px; width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; }
+  .stat-ico img { display: block; width: 26px; height: 26px; }
+  .stat-cell .num { font-size: 20px; font-weight: 700; line-height: 1.15; font-variant-numeric: tabular-nums; }
+  .stat-cell .lbl { font-size: 11px; color: var(--text-faint); margin-top: 3px; }
+  .stat-cell .sub { font-size: 9px; color: var(--text-faint); opacity: 0.75; margin-top: 1px; }
+
+  /* ---------- 成就卡片（游戏内 4 条成就 record：图标 + 名称 + 进度） ---------- */
+  .ach {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px;
+    border-radius: 8px;
+    background: var(--panel);
+    border: 1px solid var(--theme-line);
+  }
+  /* 未解锁：整块压暗，一眼分出「有 / 没有」 */
+  .ach.locked { opacity: 0.55; border-color: var(--line); }
+  .ach .name { font-size: 12px; color: var(--text); }
+  .ach .prog { font-size: 10px; color: var(--text-dim); margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .ach.done .prog { color: var(--theme); font-weight: 700; }
+  .ach .a-ico { flex: 0 0 30px; width: 30px; height: 30px; }
+  .ach .a-ico img { display: block; width: 100%; height: 100%; object-fit: contain; }
+
+  /* ---------- KD 柱形图 ---------- */
+  .chart { height: 120px; display: flex; align-items: flex-end; gap: 4px; }
+  .chart-group { flex: 1 1 0; display: flex; align-items: flex-end; justify-content: center; gap: 1px; height: 100%; }
+  /* 每根柱子用内联 style 给 height（百分比）—— 纯 CSS，不引任何图表库 */
+  .chart-bar { width: 4px; border-radius: 1px 1px 0 0; min-height: 2px; }
+  .chart-axis { display: flex; gap: 4px; margin-top: 6px; }
+  .chart-axis span {
+    flex: 1 1 0;
+    text-align: center;
+    font-size: 9px;
+    color: var(--text-faint);
+    font-variant-numeric: tabular-nums;
+  }
+  .legend { display: flex; justify-content: center; gap: 18px; margin-bottom: 12px; }
+  .legend-item { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--text-dim); }
+  .legend-dot { width: 8px; height: 8px; border-radius: 2px; }
+
+  /* ---------- 最近对局明细（用户 2026-09-24 定稿，对齐参考图）----------
+     [模式logo / 相对时间] [模式名 / 地图名] [胜负 / 比分] [KDA / KD]
+     [武器①②：图标 + 名称 + 爆头/击杀 + 爆头率]
+     ⚠️ 上面 .chart/.legend 的样式与 kd_chart 数据一并保留 —— 需要恢复柱形图时
+        「CSS 已在、数据也在」，模板里放回那段即可。 */
+  .matches { display: flex; flex-direction: column; gap: 6px; }
+  .mrow {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 8px 12px;
+  }
+  .mrow .col { display: flex; flex-direction: column; justify-content: center; min-width: 0; }
+  .mrow .c-logo { flex: 0 0 56px; align-items: center; gap: 3px; }
+  .mrow .c-logo img { width: 30px; height: 30px; }
+  .mrow .c-logo .when { font-size: 10px; color: var(--text-faint); white-space: nowrap; }
+  .mrow .c-mode { flex: 0 0 96px; gap: 2px; }
+  .mrow .c-mode .mode { font-size: 14px; font-weight: 700; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mrow .c-mode .map { font-size: 11px; color: var(--text-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mrow .c-res { flex: 0 0 74px; align-items: flex-start; gap: 3px; }
+  .mrow .badge { font-size: 11px; font-weight: 700; color: #fff; border-radius: 4px; padding: 1px 8px; white-space: nowrap; }
+  .mrow.won .badge { background: #3d8b57; }
+  .mrow.lost .badge { background: #8e3f45; }
+  .mrow .c-res .sub { font-size: 11px; color: var(--text-dim); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .mrow .c-stat { flex: 0 0 92px; gap: 2px; }
+  .mrow .c-stat .s1 { font-size: 15px; font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .mrow .c-stat .s2 { font-size: 11px; font-weight: 700; color: var(--good); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .mrow .guns { flex: 1 1 auto; display: flex; gap: 10px; min-width: 0; }
+  .mrow .gun { display: flex; align-items: center; gap: 7px; min-width: 0; flex: 1 1 0; }
+  .mrow .gun > div { min-width: 0; }
+  .mrow .gun img { width: 32px; height: 32px; border-radius: 4px; flex: none; }
+  .mrow .gun .g-name { font-size: 12.5px; font-weight: 700; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mrow .gun .g-kill { font-size: 11px; color: var(--text-dim); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  /* 爆头率：参考图里 83.3% 是绿色高亮，与前后的「5/10」区分开 */
+  .mrow .gun .g-kill .pct { color: var(--good); font-weight: 700; }
+
+  /* ---------- 武器击杀（用户 2026-09-24：最近 20 把窗口 + 参考图那种显示、字体放大）----------
+     每行 = [图标 40] 名称（15px 加粗）/ 爆头/击杀 + 爆头率（12.5px）  …… 占比（15px 加粗，右侧）
+     ⚠️ 字体刻意比旧版（name 11px / pct 10px）大一档 —— 用户明确要求「字体尽量清晰点」，
+        且两块内容（爆头/击杀 + 占比）分两行，不再挤在一行里。 */
+  .wk-list { display: flex; flex-direction: column; gap: 6px; }
+  .wk {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 9px 12px;
+    border-radius: 8px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+  }
+  /* 击杀占比最高的一把：金色高亮 */
+  .wk.top { border-color: var(--theme-line); background: var(--theme-bg); }
+  .wk img {
+    width: 40px; height: 40px; border-radius: 5px; flex: none;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+  }
+  .wk .w-body { flex: 1 1 auto; min-width: 0; }
+  .wk .w-name {
+    font-size: 15px; font-weight: 700; color: var(--text);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .wk .w-sub { font-size: 12.5px; color: var(--text-dim); margin-top: 3px; font-variant-numeric: tabular-nums; }
+  /* 爆头率：与对局行同色，一眼区分「15/18」和「83.3%」 */
+  .wk .w-sub .pct { color: var(--good); font-weight: 700; }
+  .wk .w-share {
+    flex: none; text-align: right; font-size: 15px; font-weight: 700;
+    color: var(--theme); font-variant-numeric: tabular-nums;
+  }
+  .wk .w-share small { display: block; font-size: 10px; font-weight: 400; color: var(--text-faint); margin-top: 2px; }
+
+  /* 原「模式表格」的样式已随该区块整体删除（2026-09-24，被「最近对局」取代）*/
+</style>
+</head>
+<body>
+<div class="card">
+
+  <div class="rarity-bar"></div>
+
+  {# ---------- banner：玩家名片（徽章 secondaryIcon 铺底，游戏内尺寸，W-1） ---------- #}
+  <div class="banner banner-id">
+    {% if banner_emblem_src is defined and banner_emblem_src %}
+      <img class="banner-bg" src="{{ banner_emblem_src }}" alt="">
+    {% else %}
+      <div class="banner-bg banner-placeholder"></div>
+    {% endif %}
+    <div class="banner-overlay"></div>
+    <div class="banner-content">
+      {% set meta = player_meta if player_meta is defined else {} %}
+      {# 玩家名片（统一规格）：方图 48 + 守护者名 16px + 等级/光等/上次在线 11px，
+         高 64px、宽随内容自适应，不加边框 #}
+      <div class="bid">
+        {% if banner_emblem_src is defined and banner_emblem_src %}
+          <span class="bid-avatar"><img src="{{ banner_emblem_src }}" alt=""></span>
+        {% endif %}
+        <div class="bid-text">
+          <div class="bid-name">{{ title }}</div>
+          {% if meta %}
+            <div class="bid-meta bid-meta-rank">守护者等级： {% if meta.get('rank') and meta.get('rank') != '0' %}{{ meta['rank'] }}级{% else %}—{% endif %}</div>
+            {% if meta.get('last_played') %}<div class="bid-meta bid-meta-time">上次在线： {{ meta['last_played'] }}</div>{% endif %}
+          {% elif subtitle %}<div class="bid-meta">{{ subtitle }}</div>{% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  {% if subtitle is defined and subtitle and meta %}<div class="banner-sub">{{ subtitle }}</div>{% endif %}
+
+  {# chips 放不进 474×96 的玩家名片，移到名片下方一行（与卡片内边距对齐） #}
+  {% if chips %}
+  <div class="banner-chips">
+    {% for chip in chips %}<span class="chip{% if loop.first %} chip-rarity{% endif %}">{{ chip }}</span>{% endfor %}
+  </div>
+  {% endif %}
+
+  {# ---------- 核心数据：8 个 → grid-4 自动折成两排 ---------- #}
+  {% if stat_groups %}
+  <div class="section">
+    <div class="section-title">核心数据</div>
+    <div class="grid-4">
+      {% for item in stat_groups %}
+        <div class="stat-cell">
+          {# 图标由插件提供（自绘 SVG data URI，见 weekly_stats._svg_icon），禁止首字徽标 #}
+          <span class="stat-ico">{% if item.icon is defined and item.icon %}<img src="{{ item.icon }}" alt="">{% endif %}</span>
+          <div>
+            <div class="num">{{ item.value }}</div>
+            <div class="lbl">{{ item.label }}</div>
+            {% if item.sub is defined and item.sub %}<div class="sub">{{ item.sub }}</div>{% endif %}
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+  {# ---------- 成就 ---------- #}
+  {% if achievements %}
+  <div class="section">
+    <div class="section-title">成就</div>
+    <div class="grid-4">
+      {% for ach in achievements %}
+        <div class="ach{% if not ach.unlocked %} locked{% endif %}{% if ach.unlocked %} done{% endif %}">
+          <span class="a-ico">{% if ach.icon_src is defined and ach.icon_src %}<img src="{{ ach.icon_src }}" alt="">{% endif %}</span>
+          <div>
+            <div class="name">{{ ach.name }}</div>
+            {% if ach.text is defined and ach.text %}<div class="prog">{{ ach.text }}</div>{% endif %}
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+  {# ---------- KD 柱形图（保持不动：用户明确说「不是改近期战绩」） ---------- #}
+  {% if kd_chart %}
+  <div class="section">
+    <div class="section-title">近期战绩</div>
+    <div class="center" style="font-size:13px;font-weight:700;margin-bottom:12px">{{ kd_chart.title }}</div>
+    <div class="legend">
+      {% for item in kd_chart.legend %}
+        <span class="legend-item"><span class="legend-dot" style="background:{{ item.color }}"></span>{{ item.name }}</span>
+      {% endfor %}
+    </div>
+    <div class="chart">
+      {% for bar in kd_chart.bars %}
+        <div class="chart-group">
+          <span class="chart-bar" style="height:{{ bar.mate }}%;background:var(--accent)"></span>
+          <span class="chart-bar" style="height:{{ bar.self }}%;background:var(--good)"></span>
+          <span class="chart-bar" style="height:{{ bar.foe }}%;background:var(--bad)"></span>
+        </div>
+      {% endfor %}
+    </div>
+    <div class="chart-axis">
+      {% for bar in kd_chart.bars %}<span>{{ loop.index }}</span>{% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+  {# ---------- 武器击杀（最近 20 把窗口，与「最近对局」同批） ---------- #}
+  {% if weapon_kills %}
+  <div class="section">
+    <div class="section-title">武器击杀 · 最近 20 把</div>
+    <div class="wk-list">
+      {% for wk in weapon_kills %}
+        <div class="wk{% if loop.first %} top{% endif %}">
+          {% if wk.icon_src %}<img src="{{ wk.icon_src }}" alt="">{% endif %}
+          <div class="w-body">
+            <div class="w-name" title="{{ wk.name }}">{{ wk.name }}</div>
+            <div class="w-sub">爆头 {{ wk.precision }}/{{ wk.kills }}
+              <span class="pct">{{ wk.hs }}</span></div>
+          </div>
+          <div class="w-share">{{ wk.pct }}<small>击杀占比</small></div>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+  {# ---------- 最近对局明细（用户 2026-09-24 定稿：**取代原「模式明细」**）----------
+     用户原话：「把 pvp 的模式明细改成最近对局，直接列出最近 20 把，不按模式了，
+              一把一把细分」+ 参考图版式。
+     每行 = [模式logo / 相对时间] [模式名 / 地图名] [胜负 / 比分] [KDA / KD]
+            [武器①②：图标 + 名称 + 爆头/击杀 + 爆头率]  #}
+  {% if matches %}
+  <div class="section">
+    <div class="section-title">最近对局 · {{ matches | length }} 把</div>
+    <div class="matches">
+      {% for m in matches %}
+        <div class="mrow {{ 'won' if m.win else 'lost' }}">
+          <div class="col c-logo">
+            {% if m.mode_icon_src %}<img src="{{ m.mode_icon_src }}" alt="">{% endif %}
+            <span class="when">{{ m.time }}</span>
+          </div>
+          <div class="col c-mode">
+            <span class="mode">{{ m.mode }}</span>
+            <span class="map">{{ m.map }}</span>
+          </div>
+          <div class="col c-res">
+            <span class="badge">{{ m.result }}</span>
+            <span class="sub">{{ m.sub }}</span>
+          </div>
+          <div class="col c-stat">
+            <span class="s1">{{ m.stat1 }}</span>
+            <span class="s2">{{ m.stat2 }}</span>
+          </div>
+          <div class="guns">
+            {% for g in m.guns %}
+              <div class="gun">
+                {% if g.icon_src %}<img src="{{ g.icon_src }}" alt="">{% endif %}
+                <div>
+                  <div class="g-name" title="{{ g.name }}">{{ g.name }}</div>
+                  <div class="g-kill">{{ g.precision }}/{{ g.kills }} <span class="pct">{{ g.pct }}</span></div>
+                </div>
+              </div>
+            {% endfor %}
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="footer">
+    <span>{{ footer_left }}</span>
+    <span>{{ footer_right }}</span>
+  </div>
+
+</div>
+</body>
+</html>

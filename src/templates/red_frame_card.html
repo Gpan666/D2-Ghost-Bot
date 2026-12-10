@@ -1,0 +1,166 @@
+{#
+  红框图样进度卡片（/红框，X 批次按用户参考图重做）
+
+  变量（示例见 core/card_samples.red_frame）：
+    banner_emblem_src / player_meta / title：玩家名片（徽章 secondaryIcon 铺底）
+    groups: [{name, kind, done, all_done, frames:[{name, type, pct, text, done, icon_src}]}]
+            参考图口径分组（X-2 归一化：异域任务 / 世界掉落系列 / XX DLC / 赛季 / 副本名）
+
+  版式（对齐参考图）：
+    名片横幅 → 每组一枚胶囊头「组名 收集进度: N/M」（异域任务/世界掉落恒为绿色；
+    其余来源「全收集」后也转绿，未集满为红色）→ 组内武器 **3 列网格**：
+    [左侧红绿进度竖条] [图标(未解锁灰度)] [名称 / 类型 / N/5]。
+#}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<style>{{ base_css|safe }}</style>
+<style>
+  :root {
+    --theme: #ef5350;
+    --theme-bg: rgba(239, 83, 80, 0.14);
+    --theme-line: rgba(239, 83, 80, 0.40);
+    --rarity-color: #ef5350;
+    --pill-red: #e3453d;
+    --pill-green: #3aa25c;
+    --bar-red: #e0483e;
+    --bar-green: #46b45e;
+    --banner-ph-1: #4d1a18;
+    --banner-ph-2: #000000;
+  }
+
+  /* 名片横幅：游戏内尺寸 —— 徽章 secondaryIcon 铺底 */
+
+  /* 胶囊组头：组名 + 收集进度 N/M（参考图单枚胶囊） */
+  .group-head { margin: 14px 0 8px; }
+  .group-pill {
+    display: inline-flex; align-items: baseline; gap: 8px;
+    background: var(--pill-red); color: #fff;
+    border-radius: 15px; padding: 5px 14px;
+    font-size: 13px; font-weight: 700; letter-spacing: 0.3px;
+  }
+  .group-pill.green { background: var(--pill-green); }
+  .group-pill .gd { font-weight: 600; opacity: 0.95; font-variant-numeric: tabular-nums; }
+
+  /* 组内小节标题（仄出售 → 霰弹枪/职业刀/侠盗赛季…） */
+  .sub-head {
+    font-size: 11px; font-weight: 700; color: var(--text-dim);
+    margin: 8px 0 6px; letter-spacing: 0.5px;
+    display: flex; align-items: center; gap: 6px;
+  }
+  .sub-head::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+
+  /* 3 列网格武器格（参考图） */
+  .fr-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .fr-cell {
+    display: flex; gap: 8px;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
+    padding: 8px; min-width: 0;
+  }
+  .fr-bar {
+    flex: 0 0 4px; width: 4px; border-radius: 2px;
+    background: var(--bar-red); position: relative; overflow: hidden;
+  }
+  .fr-bar .fill {
+    position: absolute; left: 0; bottom: 0; width: 100%;
+    background: var(--bar-green);
+  }
+  .fr-icon {
+    flex: 0 0 46px; width: 46px; height: 46px;
+    display: flex; align-items: center; justify-content: center;
+    background: rgba(0, 0, 0, 0.32); border-radius: 5px; overflow: hidden;
+  }
+  .fr-icon img { width: 100%; height: 100%; object-fit: contain; display: block; }
+  /* 未解锁（图样未提取）→ 灰度，参考图口径 */
+  .fr-cell.locked .fr-icon img { filter: grayscale(1) brightness(0.92); }
+  .fr-body { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 2px; }
+  .fr-name { font-size: 12px; font-weight: 700; color: #fff;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .fr-type { font-size: 10px; color: var(--text-faint);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .fr-count { font-size: 10px; color: var(--text-dim); font-variant-numeric: tabular-nums; }
+  .fr-cell.done .fr-count { color: var(--bar-green); font-weight: 700; }
+</style>
+</head>
+<body>
+<div class="card">
+
+  <div class="rarity-bar"></div>
+
+  {# ---------- banner：玩家名片 ---------- #}
+  <div class="banner banner-id">
+    {% if banner_emblem_src is defined and banner_emblem_src %}
+      <img class="banner-bg" src="{{ banner_emblem_src }}" alt="">
+    {% else %}
+      <div class="banner-bg banner-placeholder"></div>
+    {% endif %}
+    <div class="banner-overlay"></div>
+    <div class="banner-content">
+      {% set meta = player_meta if player_meta is defined else {} %}
+      {# 玩家名片（统一规格）：方图 48 + 守护者名 16px + 等级/光等/上次在线 11px，
+         高 64px、宽随内容自适应，不加边框 #}
+      <div class="bid">
+        {% if banner_emblem_src is defined and banner_emblem_src %}
+          <span class="bid-avatar"><img src="{{ banner_emblem_src }}" alt=""></span>
+        {% endif %}
+        <div class="bid-text">
+          <div class="bid-name">{{ title }}</div>
+          {% if meta %}
+            <div class="bid-meta bid-meta-rank">守护者等级： {% if meta.get('rank') and meta.get('rank') != '0' %}{{ meta['rank'] }}级{% else %}—{% endif %}</div>
+            {% if meta.get('last_played') %}<div class="bid-meta bid-meta-time">上次在线： {{ meta['last_played'] }}</div>{% endif %}
+          {% elif subtitle %}<div class="bid-meta">{{ subtitle }}</div>{% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  {% if subtitle is defined and subtitle and meta %}<div class="banner-sub">{{ subtitle }}</div>{% endif %}
+
+  {# chips 放不进 474×96 的玩家名片，移到名片下方一行（与卡片内边距对齐） #}
+  {% if chips %}
+  <div class="banner-chips">
+    {% for chip in chips %}<span class="chip{% if loop.first %} chip-rarity{% endif %}">{{ chip }}</span>{% endfor %}
+  </div>
+  {% endif %}
+
+  {# ---------- 分组：胶囊头 + 3 列网格（X-2 参考图版式） ---------- #}
+  {% if groups is defined and groups %}
+  <div class="section" style="padding-top:10px">
+    {% for g in groups %}
+      <div>
+        <div class="group-head">
+          <span class="group-pill{% if g.kind in ('exotic', 'world') or (g.all_done is defined and g.all_done) %} green{% endif %}">
+            <span>{{ g.name }}</span>
+            <span class="gd">收集进度: {{ g.done }}/{{ g.frames | length }}</span>
+          </span>
+        </div>
+        {% for sec in g.sections %}
+          {% if sec.name %}<div class="sub-head">{{ sec.name }}</div>{% endif %}
+          <div class="fr-grid">
+            {% for fr in sec.frames %}
+              <div class="fr-cell{% if not fr.done %} locked{% endif %}">
+                <span class="fr-bar"><span class="fill" style="height: {{ fr.pct }}%"></span></span>
+                <span class="fr-icon">{% if fr.icon_src is defined and fr.icon_src %}<img src="{{ fr.icon_src }}" alt="">{% endif %}</span>
+                <span class="fr-body">
+                  <span class="fr-name">{{ fr.name }}</span>
+                  {% if fr.type is defined and fr.type %}<span class="fr-type">{{ fr.type }}</span>{% endif %}
+                  <span class="fr-count">{{ fr.text }}</span>
+                </span>
+              </div>
+            {% endfor %}
+          </div>
+        {% endfor %}
+      </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <div class="footer">
+    <span>{{ footer_left }}</span>
+    <span>{{ footer_right }}</span>
+  </div>
+
+</div>
+</body>
+</html>

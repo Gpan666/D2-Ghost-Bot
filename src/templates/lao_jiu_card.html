@@ -1,0 +1,192 @@
+{#
+  仄（Xur）售卖卡片（/老九 · 本周异域商人）
+
+  变量（示例见 core/card_samples.lao_jiu）：
+    title / subtitle / location / updated / refresh_text
+    banner_figure_src: file:// URL 或 ""（渐变占位兜底）
+    sections: [{title, with_stats, items: [{
+        icon_src, icon_char, name, type_label, sub_label,
+        stats: [{label, value}] ×6（with_stats=False 时为空）,
+        t_label, cost, cost_name }]}]
+    footer_left / footer_right
+
+  布局：金主题横幅（~120px，右下角刷新/更新时间）→ 两个 grid-2 分区。
+  主题色 #ceae33 金；物品格：56px 图标 + 名称/类型 + 六维 3×2 + T 标签 + 价格徽章。
+#}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<style>{{ base_css|safe }}</style>
+<style>
+  :root {
+    --theme: #ceae33;
+    --theme-bg: rgba(206, 174, 51, 0.14);
+    --theme-line: rgba(206, 174, 51, 0.40);
+    --rarity-color: #ceae33;
+    --banner-ph-1: #4a3d12;
+    --banner-ph-2: #000000;
+  }
+
+  /* ---------- 横幅：100px，右侧仄立绘 + 左侧深色渐变保文字 ---------- */
+  .banner { height: 100px; }
+  .banner .banner-figure {
+    position: absolute; right: 0; top: 0; height: 100%;
+    width: auto; max-width: 58%;
+    object-fit: cover; object-position: center top;
+    display: block;
+  }
+  .banner .banner-overlay {
+    background: linear-gradient(90deg,
+      rgba(8, 10, 14, 0.85) 0%, rgba(8, 10, 14, 0.62) 42%,
+      rgba(8, 10, 14, 0.28) 72%, rgba(8, 10, 14, 0.10) 100%);
+  }
+  .banner .xur-badge {
+    position: absolute; right: var(--pad); top: 50%; transform: translateY(-50%);
+    text-align: right; line-height: 1.7;
+    /* 立绘可能占右半边：时间信息压在图上，加一点阴影保证可读 */
+    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
+  }
+  .banner .title { font-size: 26px; }
+  .banner .subtitle { font-size: 14px; }
+  .banner .xur-badge .loc { font-size: 13px; font-weight: 700; color: var(--theme); }
+  .banner .xur-badge .time { font-size: 13px; color: #d7dde6; }
+
+  /* ---------- 物品格：图标 | 主体 | 右侧徽标 ---------- */
+  .item-cell {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 12px;
+    display: flex;
+    gap: 12px;
+    align-items: stretch;
+    min-width: 0;
+  }
+  .item-cell .figure {
+    flex: 0 0 56px; width: 56px; height: 56px;
+    border-radius: 8px;
+    border: 1px solid var(--theme-line);
+    background: var(--panel-2);
+    overflow: hidden;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .item-cell .figure img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .item-cell .figure .ph {
+    font-size: 22px; font-weight: 700; color: var(--theme);
+  }
+  .item-cell .body { flex: 1 1 auto; min-width: 0; }
+  .item-cell .name { font-size: 18px; font-weight: 700; color: #fff; line-height: 1.3; }
+  .item-cell .type { font-size: 14px; color: var(--text-dim); margin-top: 2px; }
+  .item-cell .sub { font-size: 11px; color: var(--text-faint); margin-top: 2px; }
+  /* 六维 3 列 × 2 行；属性名 12px 灰色，数值 13px 加粗白色；0 值淡化 */
+  .item-cell .stat-grid {
+    display: grid; grid-template-columns: repeat(3, 1fr);
+    gap: 2px 10px; margin-top: 8px;
+  }
+  .item-cell .stat-grid .st { font-size: 13px; font-weight: 700; color: #fff; white-space: nowrap; }
+  .item-cell .stat-grid .st .lb {
+    font-size: 12px; font-weight: 400; color: var(--text-dim); margin-right: 4px;
+  }
+  .item-cell .stat-grid .st.zero { color: var(--text-faint); }
+
+  .item-cell .side {
+    flex: 0 0 auto;
+    display: flex; flex-direction: column;
+    align-items: flex-end; justify-content: center; gap: 6px;
+  }
+  .t-badge {
+    font-size: 15px; font-weight: 700; color: var(--theme);
+    background: var(--theme-bg);
+    border: 1px solid var(--theme-line);
+    border-radius: 6px; padding: 2px 8px;
+  }
+  .cost-badge {
+    display: flex; align-items: center; gap: 4px;
+    font-size: 18px; font-weight: 700; color: #fff;
+  }
+  .cost-badge .coin { width: 20px; height: 20px; border-radius: 50%; display: block; }
+  .cost-badge .eye {
+    width: 20px; height: 20px; border-radius: 50%;
+    background: var(--theme); color: #14100a;
+    font-size: 11px; line-height: 20px; text-align: center;
+  }
+  .cost-badge .cn { font-size: 10px; font-weight: 400; color: var(--text-faint); }
+
+  /* 区块标题：压过 base 的 12px 灰，改 16px 加粗主题色 */
+  .section-title { font-size: 18px; font-weight: 700; color: var(--theme); }
+  .cost-badge .cn { font-size: 10px; font-weight: 400; color: var(--text-faint); }
+</style>
+</head>
+<body>
+<div class="card">
+
+  <div class="rarity-bar"></div>
+
+  <div class="banner">
+    {% if banner_figure_src %}
+      <img class="banner-figure" src="{{ banner_figure_src }}" alt="">
+    {% else %}
+      <div class="banner-bg banner-placeholder"></div>
+    {% endif %}
+    <div class="banner-overlay"></div>
+    <div class="banner-content">
+      <h1 class="title">{{ title }}</h1>
+      <p class="subtitle">{{ subtitle }}</p>
+    </div>
+    <div class="xur-badge">
+      <div class="loc">{{ location }}</div>
+      <div class="time">更新 {{ updated }} · 刷新 {{ refresh_text }}</div>
+    </div>
+  </div>
+
+  {% for sec in sections %}
+  <div class="section" style="padding-top:18px">
+    <div class="section-title">{{ sec.title }}</div>
+    <div class="grid-2">
+      {% for it in sec['items'] %}
+      <div class="item-cell">
+        <div class="figure">
+          {% if it.icon_src %}
+            <img src="{{ it.icon_src }}" alt="">
+          {% else %}
+            <span class="ph">{{ it.icon_char }}</span>
+          {% endif %}
+        </div>
+        <div class="body">
+          <div class="name">{{ it.name }}</div>
+          <div class="type">{{ it.type_label }}</div>
+          {% if it.sub_label %}<div class="sub">{{ it.sub_label }}</div>{% endif %}
+          {% if sec['with_stats'] and it['stats'] %}
+          <div class="stat-grid">
+            {% for st in it.stats %}
+            <span class="st{% if st.value == '0' %} zero{% endif %}"><span class="lb">{{ st.label }}</span><span class="v">{{ st.value }}</span></span>
+            {% endfor %}
+          </div>
+          {% endif %}
+        </div>
+        <div class="side">
+          {% if it.t_label %}<span class="t-badge">{{ it.t_label }}</span>{% endif %}
+          <span class="cost-badge">
+            {% if it['cost_icon'] %}
+              <img class="coin" src="{{ it['cost_icon'] }}" alt="">
+            {% else %}
+              <span class="eye">👁</span>
+            {% endif %}
+            {{ it['cost'] }}<span class="cn">{{ it['cost_name'] }}</span>
+          </span>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endfor %}
+
+  <div class="footer">
+    <span>{{ footer_left }}</span>
+    <span>{{ footer_right }}</span>
+  </div>
+
+</div>
+</body>
+</html>

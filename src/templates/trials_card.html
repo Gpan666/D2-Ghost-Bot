@@ -1,0 +1,125 @@
+{#
+  试炼卡片（/试炼 · 本周地图与奖励）
+
+  变量（示例见 core/card_samples.trials）：
+    modifiers: [{name, desc}]   本周地图修正
+    rewards:   [{name, item}]   胜场奖励阶梯（3/5/7/无暇）
+
+  布局：banner → 修正区（grid-3 数据块）→ 奖励阶梯（阶梯式行，胜场数做左侧台阶）。
+#}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<style>{{ base_css|safe }}</style>
+<style>
+  :root {
+    --theme: #f2c14e;
+    --theme-bg: rgba(242, 193, 78, 0.14);
+    --theme-line: rgba(242, 193, 78, 0.40);
+    --rarity-color: #f2c14e;
+    --banner-ph-1: #4a3a12;
+    --banner-ph-2: #000000;
+  }
+
+  /* ---------- 奖励阶梯：左侧台阶 + 右侧内容 ---------- */
+  .step { display: flex; align-items: stretch; gap: 14px; }
+  /* 台阶：主题色数字块，宽度写死保证四行左侧对齐 */
+  .step-no {
+    flex: 0 0 76px;
+    background: var(--theme-bg);
+    border: 1px solid var(--theme-line);
+    border-radius: 8px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 10px 4px;
+  }
+  .step-no .n { font-size: 17px; font-weight: 700; color: var(--theme); line-height: 1.1; }
+  .step-no .u { font-size: 10px; color: var(--text-faint); margin-top: 2px; }
+
+  .step-body {
+    flex: 1 1 auto;
+    min-width: 0;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 12px 14px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .step-body .item { font-size: 14px; font-weight: 700; }
+  /* 无暇那一行特殊高亮：它是试炼最难的一档 */
+  .step.flawless .step-no { background: rgba(79, 192, 141, 0.16); border-color: rgba(79, 192, 141, 0.5); }
+  .step.flawless .step-no .n { color: var(--good); }
+  .step.flawless .step-body { border-color: rgba(79, 192, 141, 0.4); }
+</style>
+</head>
+<body>
+<div class="card">
+
+  <div class="rarity-bar"></div>
+
+  <div class="banner">
+    {% if screenshot_src %}
+      <img class="banner-bg" src="{{ screenshot_src }}" alt="">
+    {% else %}
+      <div class="banner-bg banner-placeholder"></div>
+    {% endif %}
+    <div class="banner-overlay"></div>
+    <div class="banner-content">
+      <h1 class="title">{{ title }}</h1>
+      {% if subtitle %}<p class="subtitle">{{ subtitle }}</p>{% endif %}
+      {% if chips %}
+        <div class="chips">
+          {% for chip in chips %}<span class="chip{% if loop.first %} chip-rarity{% endif %}">{{ chip }}</span>{% endfor %}
+        </div>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if modifiers is defined and modifiers %}
+  <div class="section" style="padding-top:18px">
+    <div class="section-title">本周修正</div>
+    <div class="grid-3">
+      {% for mod in modifiers %}
+        <div class="data-block">
+          <div class="stripe"></div>
+          <div class="label" style="color:var(--theme);font-weight:700">{{ mod.name }}</div>
+          <div style="font-size:12px;color:var(--text-dim);line-height:1.5">{{ mod.desc }}</div>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+  {% if rewards is defined and rewards %}
+  <div class="section">
+    <div class="section-title">奖励阶梯</div>
+    <div style="display:flex;flex-direction:column;gap:10px">
+      {% for rw in rewards %}
+        <div class="step{% if '无暇' in rw.name %} flawless{% endif %}">
+          <div class="step-no">
+            <span class="n">{{ rw.name }}</span>
+            <span class="u">胜场</span>
+          </div>
+          <div class="step-body">
+            <span class="avatar">{{ rw.item[:1] }}</span>
+            <span class="item">{{ rw.item }}</span>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="footer">
+    <span>{{ footer_left }}</span>
+    <span>{{ footer_right }}</span>
+  </div>
+
+</div>
+</body>
+</html>

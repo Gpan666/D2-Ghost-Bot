@@ -1,0 +1,282 @@
+{#
+  团队突袭卡片（/raid）—— 全副本 × 全难度
+
+  数据契约（组装方 core/activity_catalog.build_card_data，示例见 card_samples.SAMPLES）：
+    banner_emblem_src: file:// URL 或 ""（玩家徽章 secondaryIcon 名片底图，无图走渐变兜底）
+    player_meta: {light, last_played}（名片上的光等 / 上次在线，可为空）
+    section_title:    列表标题（"突袭列表"）
+    rows: [{
+      name,                           # 单难度=副本名；多难度=「名称：标准/大师…」
+      tags: [{kind, ico, text}],      # 特殊完成标签，全英文：DayOne/Flawless/Solo/
+                                      # Solo Flawless/Duo/Duo Flawless/Lowman/Contest
+      cover_src: file:// URL 或 ""（首字兜底）,
+      cover_srcs: [file:// URL]（该行全部封面；普通行 0/1 张，合并后的「众神殿」
+                  有 3 张 —— 三个入口各一张 BOSS 图，模板并排显示成一条）,
+      stats: [{label, value} × 4],   # 完成次数 / 担任导师 / 全程最短 / 最近一次
+      played: bool,                  # False = 玩家没玩过，整行压暗
+    }]
+    summary: [{label, value} × 4]
+
+  标签配色：dayone 紫 / flawless·soloflaw·duoflaw 绿 / solo 金 / duo·contest 橙 /
+  lowman 红。flawless·soloflaw·lowman·dayone·contest 在 base_card.css，
+  duo/duoflaw 在本卡补；数据侧给什么 kind 就有什么色，行内不写死颜色。
+  四列数据色条是固定语义（蓝=完成 / 紫=担任导师 / 青=全程最短 / 橙=最近），
+  跨卡比较不随主题变。
+  ⚠️ 「担任导师」列口径（2026-10-14 六次修订 · 用户新规格）：
+     官方族级总数（= 该副本两个难度之和）按**自算下界比例**拆到两难度，两行之和
+     恒等于官方值；没有官方值的族退回纯自算下界；**没有可验证证据的行显示 0**
+     （用户规格：无数据显示 0，不再显示「—」；判定层不变，无证据的 0 靠脚注
+     「另 N 项无法判定」与真实的 0 区分）。
+     ⇒ 旧的「官方族级 N」行标签**已删除**（数字已经在列里，再挂一遍是重复）。
+     见 core/sherpa.py 的 build_display_counts 与 core/activity_catalog.py 的口径注释。
+#}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<style>{{ base_css|safe }}</style>
+<style>
+  :root {
+    --theme: #5aa9f0;
+    --theme-bg: rgba(90, 169, 240, 0.14);
+    --theme-line: rgba(90, 169, 240, 0.40);
+    --rarity-color: #5aa9f0;
+    --banner-ph-1: #1e3a56;
+    --banner-ph-2: #000000;
+  }
+
+  /* ---------- 难度标签色已随行名内联，本卡只补特殊完成标签色 ---------- */
+  .tag-dayone   { color: #b06bcf; border-color: rgba(176, 107, 207, 0.5); background: rgba(176, 107, 207, 0.14); }
+  .tag-duo      { color: #d98b3a; border-color: rgba(217, 139, 58, 0.5);  background: rgba(217, 139, 58, 0.14); }
+  .tag-duoflaw  { color: #4fc08d; border-color: rgba(79, 192, 141, 0.5);  background: rgba(79, 192, 141, 0.14); }
+  .raid-main .chips { gap: 4px; flex-wrap: wrap; }
+
+  /* ---------- 列表区块：单独托一层灰底（2026-10-06 用户反馈「幅度太小」）----------
+     之前的层次全靠一行行的斑马纹，在纯黑底上几乎读不出「一个列表块」。
+     现在给整个列表加一块独立的灰底：自上而下由 #171d25 收到 #10151b，
+     上下各一条 1px 分隔线，顶部再一条 inset 高光 —— 读作「嵌在卡片里的一块板」。
+     ⚠️ 背景是**满宽**的（.section 本身 800px 宽），只有内容受 --pad 约束，
+        这样列表块左右不留缝，视觉上才是一整块而不是一块灰色图钉。 */
+  .raid-list {
+    margin-top: 16px; /* 与上方 chips 行拉开一段纯黑空隙，别贴在一起（用户反馈） */
+    background: linear-gradient(180deg, #171d25 0%, #10151b 100%);
+    border-radius: 10px; /* 灰底圆角（用户要求），与卡片 8px 圆角同族 */
+    border-top: 1px solid rgba(255, 255, 255, 0.09);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  }
+  /* 列表块的标题：灰底上要比普通 section-title 更亮一点才压得住。
+     ★ background 必须清掉 —— 底座给 section-title 画了一层横向微光渐变，
+       叠在面板灰上会形成「标题带比行区亮一档」的色差（用户报障），这里透出面板灰。 */
+  .raid-list .section-title {
+    color: #b8c4d2;
+    background: none;
+    border-bottom-color: rgba(255, 255, 255, 0.14);
+  }
+
+  /* ---------- 副本条目（行数可达 30+）----------
+     字号 / 列标题 / 色条 / 对比度统一在 base_card.css 第十六节，两张卡共用。
+
+     三层颜色（2026-10-06 用户要求）：地图=卡片纯黑 / 列表=灰面板 / **副本=再亮一档的圆角色块**
+       ① 每个副本单独一块色卡（比 .raid-list 的灰再亮一档），统一同一种灰；
+       ② 行与行之间留 8px 缝隙（透出列表灰），不再连成一片 ⇒ border-bottom 去掉；
+       ③ 每块 8px 圆角 + inset 顶高光，读作「放进面板里的一张张小卡」。 */
+  .raid {
+    display: flex;
+    align-items: center;
+    /* 12px：缩略图从 64 加宽到 112 后，把间距从 16 收一点，
+       给中间副本名/标签列补回 8px，避免名字更早触发省略号 */
+    gap: 12px;
+    padding: 12px 14px;
+    margin-bottom: 8px;
+    border-radius: 8px;
+    background: linear-gradient(180deg, #222b35 0%, #1a212a 100%);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  }
+  .raid:last-child { margin-bottom: 0; }
+  /* ⚠️ 2026-09-26：未解锁行**不再额外压暗**（旧 opacity:.5 缩到 400px 后基本看不见），
+     与其他行保持一致；「没玩过」仍由四列数值全为「—」体现。类名保留以备后用。 */
+  .raid.unplayed { opacity: 1; }
+
+  /* ★ 副本图（Manifest pgcrImage）实测恒为 **1280×720 = 16:9**
+     （已核对 NAS data/images/activities/ 下 30 张，全部 1280×720）。
+     旧写法是 64×64 方框 + object-fit:cover ⇒ 按高度铺满后宽 113.8，再左右各裁掉
+     ~(113.8-64)/2 ⇒ **只看到中间 56%**，两边地形/主体全没了。
+     2026-09-30 按「完整显示 + 等比例缩小」改：框本身也做成 16:9（112×63），
+     object-fit 改 **contain** —— 16:9 的图刚好铺满、零黑边；
+     万一将来某张图比例不同，contain 只会留边，**绝不再裁内容**。 */
+  .raid-thumb {
+    width: 112px; height: 63px;
+    flex: 0 0 112px;
+    border-radius: 8px;
+    object-fit: contain;
+    /* 留边时露出的底：中性深灰（比纯黑底略亮一档，看成画框而不是破图），
+       不用 theme-bg —— 那会把黑边染成蓝的 */
+    background: #10141b;
+    display: flex; align-items: center; justify-content: center;
+    color: var(--theme); font-size: 22px; font-weight: 700;
+    overflow: hidden;
+  }
+  /* 合并行（众神殿）专用：把该行全部封面并排铺满同一个 112×63 框。
+     每张按 object-fit:cover 只露中间一条 —— 用户 2026-10-13 规格：
+     参照官方 Pantheon 横幅的「多 BOSS 并排」观感，但**不带任何文字**。
+     框本身保持 112×63，与其它行严格对齐（不因这一行改行高）。 */
+  .raid-thumb-strip { padding: 0; gap: 1px; background: #0d1117; }
+  .raid-thumb-strip img {
+    flex: 1 1 0; width: 0; height: 100%;
+    object-fit: cover;
+    border-radius: 0;
+    display: block;
+  }
+  .raid-main { flex: 1 1 auto; min-width: 0; }
+  /* ---------- 行名 = 副本名 + 独立难度徽章（2026-10-15 第十五次修订）----------
+     ⚠️ 别退回「name 整串 + ellipsis」：那样「克洛塔的末日：标准」会被截成
+        「克洛塔的末日：…」，**难度直接看不见**（用户报障截图）。
+     现在：副本名可省略号收缩，难度徽章 flex:0 0 auto ⇒ 永远完整显示。
+     难度配色：标准/普通 = 冷灰，大师/巅峰 = 金色（一眼分辨高难度）。
+     ⚠️ 宽度实测（800px 卡）：行宽 744 = 缩略图 112 + 间距 12×2 + 数据列 452
+        + 内边距 28 + 边框 2 ⇒ 行名区只剩 **126px**。数据列不能再收（每列仅
+        101px，而「2026-09-14」这类日期要 95px），所以这里把行名压到 14px、
+        徽章压到 10px/padding 5px ⇒ 6 字副本名(84) + 间距(4) + 徽章(32) = 120px，
+        刚好完整放下（最长多难度名就是「克洛塔的末日」6 字）。 */
+  .raid-name {
+    display: flex; align-items: center; gap: 4px;
+    font-size: 14px; font-weight: 700; margin: 0 0 6px; min-width: 0;
+  }
+  .raid-name .rn-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .diff-badge {
+    flex: 0 0 auto;
+    font-size: 10px; font-weight: 700;
+    padding: 1px 5px; border-radius: 4px; line-height: 1.6;
+  }
+  .diff-standard { color: #9fb0c2; background: rgba(159, 176, 194, 0.14); border: 1px solid rgba(159, 176, 194, 0.40); }
+  .diff-master   { color: #d9a441; background: rgba(217, 164, 65, 0.16);  border: 1px solid rgba(217, 164, 65, 0.45); }
+  .raid-main .tag { margin-top: 0; }
+
+  /* .raid-stats / .stat-col 系列已**上移**到 base_card.css 第十六节（两张卡原本各写一份，改一处全生效） */
+
+  /* ---------- 汇总格子 ---------- */
+  .sum-cell { text-align: center; }
+  .sum-cell .stripe { width: 100%; background: var(--theme); }
+  .sum-cell .label { font-size: 10px; letter-spacing: 1px; color: var(--text-faint); }
+  .sum-cell .value { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+<div class="card">
+
+  <div class="rarity-bar"></div>
+
+  {# ---------- banner：玩家名片（徽章 secondaryIcon 铺底 + 左侧渐变遮罩） ---------- #}
+  <div class="banner banner-id">
+    {% if banner_emblem_src is defined and banner_emblem_src %}
+      <img class="banner-bg" src="{{ banner_emblem_src }}" alt="">
+    {% else %}
+      <div class="banner-bg banner-placeholder"></div>
+    {% endif %}
+    <div class="banner-overlay"></div>
+    <div class="banner-content">
+      {% set meta = player_meta if player_meta is defined else {} %}
+      {# 玩家名片（统一规格）：方图 48 + 守护者名 16px + 等级/光等/上次在线 11px，
+         高 64px、宽随内容自适应，不加边框 #}
+      <div class="bid">
+        {% if banner_emblem_src is defined and banner_emblem_src %}
+          <span class="bid-avatar"><img src="{{ banner_emblem_src }}" alt=""></span>
+        {% endif %}
+        <div class="bid-text">
+          <div class="bid-name">{{ title }}</div>
+          {% if meta %}
+            <div class="bid-meta bid-meta-rank">守护者等级： {% if meta.get('rank') and meta.get('rank') != '0' %}{{ meta['rank'] }}级{% else %}—{% endif %}</div>
+            {% if meta.get('last_played') %}<div class="bid-meta bid-meta-time">上次在线： {{ meta['last_played'] }}</div>{% endif %}
+          {% elif subtitle %}<div class="bid-meta">{{ subtitle }}</div>{% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  {% if subtitle is defined and subtitle and meta %}<div class="banner-sub">{{ subtitle }}</div>{% endif %}
+
+  {# chips 放不进 474×96 的玩家名片，移到名片下方一行（与卡片内边距对齐） #}
+  {% if chips %}
+  <div class="banner-chips">
+    {% for chip in chips %}<span class="chip{% if loop.first %} chip-rarity{% endif %}">{{ chip }}</span>{% endfor %}
+  </div>
+  {% endif %}
+
+  {# ---------- 副本列表（全副本 × 全难度，没玩过的行也在） ---------- #}
+  {% if rows %}
+  <div class="section raid-list" style="padding-top:14px">
+    <div class="section-title">{{ section_title }}</div>
+    {% for raid in rows %}
+      <div class="raid{% if not raid.played %} unplayed{% endif %}">
+        {% if raid.cover_srcs is defined and raid.cover_srcs|length > 1 %}
+          {# 合并行（众神殿）：3 张 BOSS 图并排成一条（用户 2026-10-13 规格：
+             参照官方 Pantheon 横幅，但**不带任何文字**）。 #}
+          <div class="raid-thumb raid-thumb-strip">
+            {% for s in raid.cover_srcs %}<img src="{{ s }}" alt="">{% endfor %}
+          </div>
+        {% elif raid.cover_src %}
+          <img class="raid-thumb" src="{{ raid.cover_src }}" alt="">
+        {% else %}
+          <div class="raid-thumb">{{ raid.name[:1] }}</div>
+        {% endif %}
+        <div class="raid-main">
+          {# 行名拆两段渲染（第十五次修订）：副本名 + 独立难度徽章 —— 难度永不被截。
+             旧样例数据缺 name_base/difficulty 时自动回退到完整 name（不显示徽章）。 #}
+          {% set _rn_base = raid.name_base if raid.name_base is defined and raid.name_base else raid.name %}
+          {% set _rn_diff = raid.difficulty if raid.difficulty is defined else '' %}
+          {% set _rn_tier = raid.difficulty_tier if raid.difficulty_tier is defined else '' %}
+          <div class="raid-name">
+            <span class="rn-text">{{ _rn_base }}</span>
+            {% if _rn_diff %}<span class="diff-badge {% if _rn_tier == '大师' %}diff-master{% else %}diff-standard{% endif %}">{{ _rn_diff }}</span>{% endif %}
+          </div>
+          {% if raid.tags %}
+            <div class="chips">
+              {% for tag in raid.tags %}
+                <span class="tag tag-{{ tag.kind }}"><span class="tag-ico">{{ tag.ico }}</span>{{ tag.text }}</span>
+              {% endfor %}
+            </div>
+          {% endif %}
+        </div>
+        <div class="raid-stats">
+          <div class="grid-4">
+            {% for stat in raid.stats %}
+              <div class="stat-col">
+                {# 四列色条固定语义：蓝=完成 / 紫=担任导师 / 青=全程最短 / 橙=最近 #}
+                <div class="stripe" style="background:{% if loop.index0 == 0 %}#5aa9f0{% elif loop.index0 == 1 %}#a17fd6{% elif loop.index0 == 2 %}#2ec4b6{% else %}#d98b3a{% endif %}"></div>
+                <div class="faint">{{ stat.label }}</div>
+                <div class="value{% if stat.value == '—' %} value-empty{% endif %}">{{ stat.value }}</div>
+              </div>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  {# ---------- 生涯汇总 ---------- #}
+  {% if summary %}
+  <div class="section">
+    <div class="section-title">生涯汇总</div>
+    <div class="grid-4">
+      {% for cell in summary %}
+        <div class="sum-cell">
+          <div class="stripe" style="width:100%"></div>
+          <div class="label">{{ cell.label }}</div>
+          <div class="value">{{ cell.value }}</div>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="footer">
+    <span>{{ footer_left }}</span>
+    <span>{{ footer_right }}</span>
+  </div>
+
+</div>
+</body>
+</html>

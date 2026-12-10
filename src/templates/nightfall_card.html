@@ -1,0 +1,103 @@
+{#
+  日落打击卡片（/日落 · 本周夜幕）
+
+  变量（示例见 core/card_samples.nightfall）：
+    modifiers: [{name, desc}]   本周修正与勇士模组要求
+    drops:     [{name, rarity}] 专属掉落
+
+  布局：banner → 修正（grid-2，左色条块）→ 掉落（行式，稀有度 chip 着色）。
+#}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<style>{{ base_css|safe }}</style>
+<style>
+  :root {
+    --theme: #8a7fe0;
+    --theme-bg: rgba(138, 127, 224, 0.14);
+    --theme-line: rgba(138, 127, 224, 0.40);
+    --rarity-color: #8a7fe0;
+    --banner-ph-1: #2e2a56;
+    --banner-ph-2: #000000;
+  }
+
+  .mod {
+    display: flex;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+  }
+  .mod-bar { flex: 0 0 3px; border-radius: 2px; background: var(--theme); }
+  .mod .m-name { font-size: 13px; font-weight: 700; }
+  .mod .m-desc { font-size: 11px; color: var(--text-faint); margin-top: 3px; line-height: 1.5; }
+
+  /* 稀有度 chip：异域金 / 传说紫 */
+  .r-exotic { color: #ceae33; border-color: rgba(206, 174, 51, 0.5); background: rgba(206, 174, 51, 0.14); font-weight: 700; }
+  .r-legend { color: #b06bcf; border-color: rgba(176, 107, 207, 0.5); background: rgba(176, 107, 207, 0.14); font-weight: 700; }
+  .r-rare   { color: #5aa9f0; border-color: rgba(90, 169, 240, 0.5);  background: rgba(90, 169, 240, 0.14); font-weight: 700; }
+</style>
+</head>
+<body>
+<div class="card">
+
+  <div class="rarity-bar"></div>
+
+  <div class="banner">
+    {% if screenshot_src %}
+      <img class="banner-bg" src="{{ screenshot_src }}" alt="">
+    {% else %}
+      <div class="banner-bg banner-placeholder"></div>
+    {% endif %}
+    <div class="banner-overlay"></div>
+    <div class="banner-content">
+      <h1 class="title">{{ title }}</h1>
+      {% if subtitle %}<p class="subtitle">{{ subtitle }}</p>{% endif %}
+      {% if chips %}
+        <div class="chips">
+          {% for chip in chips %}<span class="chip{% if loop.first %} chip-rarity{% endif %}">{{ chip }}</span>{% endfor %}
+        </div>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if modifiers is defined and modifiers %}
+  <div class="section" style="padding-top:18px">
+    <div class="section-title">本周修正</div>
+    <div class="grid-2">
+      {% for mod in modifiers %}
+        <div class="mod">
+          <span class="mod-bar"></span>
+          <div style="min-width:0">
+            <div class="m-name">{{ mod.name }}</div>
+            <div class="m-desc">{{ mod.desc }}</div>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+  {% if drops is defined and drops %}
+  <div class="section">
+    <div class="section-title">专属掉落</div>
+    {% for drop in drops %}
+      <div class="row-line">
+        <span class="avatar">{{ drop.name[:1] }}</span>
+        <span style="flex:1 1 auto;font-size:14px;font-weight:700">{{ drop.name }}</span>
+        <span class="chip {% if drop.rarity == '异域' %}r-exotic{% elif drop.rarity == '传说' %}r-legend{% else %}r-rare{% endif %}">{{ drop.rarity }}</span>
+      </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <div class="footer">
+    <span>{{ footer_left }}</span>
+    <span>{{ footer_right }}</span>
+  </div>
+
+</div>
+</body>
+</html>

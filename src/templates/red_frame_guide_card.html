@@ -1,0 +1,120 @@
+{#
+  红框获取指南卡片（/红框获取）
+
+  变量（示例见 core/card_samples.red_frame_guide）：
+    steps: [{no, text}]   获取步骤（no 是已格式化好的两位序号字符串）
+
+  布局：banner → 步骤时间线（左侧竖向连接线 + 圆形序号，右侧说明）。
+  为什么不用数字列表：时间线的连接线能表达"先后依赖"，
+  而这份指南的步骤本身是**有顺序**的（先拿图样后塑形）。
+#}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<style>{{ base_css|safe }}</style>
+<style>
+  :root {
+    --theme: #e05c5c;
+    --theme-bg: rgba(224, 92, 92, 0.14);
+    --theme-line: rgba(224, 92, 92, 0.40);
+    --rarity-color: #e05c5c;
+    --banner-ph-1: #4a1c1c;
+    --banner-ph-2: #000000;
+  }
+
+  .timeline { position: relative; padding-left: 4px; }
+
+  .step { display: flex; gap: 14px; position: relative; padding-bottom: 16px; }
+  .step:last-child { padding-bottom: 0; }
+
+  /* 序号圆点 */
+  .step-dot {
+    flex: 0 0 34px;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: var(--theme-bg);
+    border: 1px solid var(--theme-line);
+    color: var(--theme);
+    font-size: 12px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    /* 盖在连接线之上 */
+    position: relative;
+    z-index: 1;
+  }
+
+  /* 竖向连接线：只在非最后一步画。
+     用 ::before 画在 .step 上而不是 .timeline 上，
+     这样最后一步不会多出一截悬空的线。 */
+  .step:not(:last-child)::before {
+    content: "";
+    position: absolute;
+    left: 17px;
+    top: 34px;
+    bottom: 0;
+    width: 1px;
+    background: var(--line);
+  }
+
+  .step-body {
+    flex: 1 1 auto;
+    min-width: 0;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 10px 14px;
+    font-size: 13px;
+    line-height: 1.55;
+    color: var(--text);
+  }
+</style>
+</head>
+<body>
+<div class="card">
+
+  <div class="rarity-bar"></div>
+
+  <div class="banner">
+    {% if screenshot_src %}
+      <img class="banner-bg" src="{{ screenshot_src }}" alt="">
+    {% else %}
+      <div class="banner-bg banner-placeholder"></div>
+    {% endif %}
+    <div class="banner-overlay"></div>
+    <div class="banner-content">
+      <h1 class="title">{{ title }}</h1>
+      {% if subtitle %}<p class="subtitle">{{ subtitle }}</p>{% endif %}
+      {% if chips %}
+        <div class="chips">
+          {% for chip in chips %}<span class="chip{% if loop.first %} chip-rarity{% endif %}">{{ chip }}</span>{% endfor %}
+        </div>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if steps is defined and steps %}
+  <div class="section" style="padding-top:18px">
+    <div class="section-title">获取步骤</div>
+    <div class="timeline">
+      {% for step in steps %}
+        <div class="step">
+          <span class="step-dot">{{ step.no }}</span>
+          <div class="step-body">{{ step.text }}</div>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="footer">
+    <span>{{ footer_left }}</span>
+    <span>{{ footer_right }}</span>
+  </div>
+
+</div>
+</body>
+</html>

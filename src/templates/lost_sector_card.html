@@ -1,0 +1,114 @@
+{#
+  遗失区域卡片（/遗失区域 · 今日轮换）
+
+  变量（示例见 core/card_samples.lost_sector）：
+    difficulty:  str                        大师 / 传说
+    drops:       [{slot, name}]             今日可掉落的护甲部位
+    note:        str                        底部补充说明
+
+  布局：banner → frame-block（难度 + 说明）→ 掉落部位（grid-3）→ note。
+#}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<style>{{ base_css|safe }}</style>
+<style>
+  :root {
+    --theme: #e0608a;
+    --theme-bg: rgba(224, 96, 138, 0.14);
+    --theme-line: rgba(224, 96, 138, 0.40);
+    --rarity-color: #e0608a;
+    --banner-ph-1: #4a1c30;
+    --banner-ph-2: #000000;
+  }
+
+  .slot-cell {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 12px;
+    text-align: center;
+  }
+  .slot-cell .stripe { width: 100%; }
+  .slot-cell .slot {
+    font-size: 11px;
+    letter-spacing: 1px;
+    color: var(--text-faint);
+    margin-bottom: 6px;
+  }
+  .slot-cell .name { font-size: 14px; font-weight: 700; line-height: 1.35; }
+
+  .note {
+    font-size: 12px;
+    color: var(--text-dim);
+    line-height: 1.6;
+    background: var(--panel);
+    border-left: 3px solid var(--theme);
+    border-radius: 0 6px 6px 0;
+    padding: 10px 14px;
+  }
+</style>
+</head>
+<body>
+<div class="card">
+
+  <div class="rarity-bar"></div>
+
+  <div class="banner">
+    {% if screenshot_src %}
+      <img class="banner-bg" src="{{ screenshot_src }}" alt="">
+    {% else %}
+      <div class="banner-bg banner-placeholder"></div>
+    {% endif %}
+    <div class="banner-overlay"></div>
+    <div class="banner-content">
+      <h1 class="title">{{ title }}</h1>
+      {% if subtitle %}<p class="subtitle">{{ subtitle }}</p>{% endif %}
+      {% if chips %}
+        <div class="chips">
+          {% for chip in chips %}<span class="chip{% if loop.first %} chip-rarity{% endif %}">{{ chip }}</span>{% endfor %}
+        </div>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if difficulty is defined and difficulty %}
+  <div class="frame-block">
+    <span class="frame-icon">难</span>
+    <div class="frame-main">
+      <div class="frame-name">难度 · {{ difficulty }}</div>
+      <div class="frame-desc">单人进入，掉落为异域护甲部位轮换；每日 09:00 重置。</div>
+    </div>
+  </div>
+  {% endif %}
+
+  {% if drops is defined and drops %}
+  <div class="section">
+    <div class="section-title">今日掉落部位</div>
+    <div class="grid-3">
+      {% for drop in drops %}
+        <div class="slot-cell">
+          <div class="stripe"></div>
+          <div class="slot">{{ drop.slot }}</div>
+          <div class="name">{{ drop.name }}</div>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+  {% if note is defined and note %}
+  <div class="section">
+    <div class="note">{{ note }}</div>
+  </div>
+  {% endif %}
+
+  <div class="footer">
+    <span>{{ footer_left }}</span>
+    <span>{{ footer_right }}</span>
+  </div>
+
+</div>
+</body>
+</html>

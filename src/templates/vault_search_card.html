@@ -1,0 +1,284 @@
+{#
+  仓库搜索卡片（/仓库搜索）—— 按用户 2026-09-24 参考图重做
+
+  变量（组装方 core/vault_search.build_vault_search_card_data）：
+    title / banner_emblem_src / player_meta：外壳名片（与 raid 同款三行结构）
+    query：搜索词
+    subtitle / chips / footer_left / footer_right：通用
+    items: [{
+      name, type_label, slot, owner, light, rarity, rarity_color,
+      icon_src, kind: 'weapon'|'armor',
+      sockets: [{kind:'circle'|'intrinsic',
+                 plugs:[{name, icon_src, equipped}]}],   ← 武器（模组/着色器已在数据侧剔除）
+      stats:   [{name, value, icon_src}],                ← 护甲六维
+    }]
+
+  版式（参考图口径）：
+    · 顶部 = **居中 480×112** 的游戏内守护者名片：左侧方形纹章 + 右侧三行
+      （守护者名 / 守护者等级 / 上次在线）。复用 .banner-id 的三行 DOM，
+      用 .vs-banner 修饰类放大居中 —— **不改 base 的 .banner-id**（9 张玩家卡是
+      左对齐终态，动了会全军覆没）。
+    · 物品行 = 紧凑单行（2026-10-27 第四次定版）：
+      [序号][武器图标(稀有度底色)][框架方块][固定属性竖列][特性横排][位置标签]
+      全部水平排列，图标统一 32~36px、间距 4~6px，卡片内边距/间距压到最小；
+      **不显示任何名称/类型/光等文字**，也**不要空槽占位符**。
+    · ⚠️ 图标容器形状必须**贴合素材真实形状**（2026-10-26 用 alpha 掩膜实测）：
+        perk（回转弹药等）= **圆形徽章** ⇒ 圆形容器 + 圆形 img；
+        武器框架（速射框架等）= **方形白底块** ⇒ 删除外层方框，靠素材自己成像；
+        着色器 / 模组 = **方形实底 jpg** ⇒ 方形容器、不压灰底。
+      之前框架套白方框（双层方框）、方形素材被圆形裁切，两个方向都错。
+      配套修了 core/vault_search.py 的分类字段路径（plugCategoryIdentifier 在
+      `plug` 子对象里，读顶层恒为空 ⇒ 框架/着色器从没被正确识别）。
+    · 护甲行 = 图标 + 六维（官方 stat 图标 + 数值在下方）。
+    · 2026-10-26：全卡字号整体放大（原 .vs-sub/.vs-owner 仅 10px，手机端几乎看不清）。
+#}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<style>{{ base_css|safe }}</style>
+<style>
+  :root {
+    --theme: #ceae33;
+    --theme-bg: rgba(206, 174, 51, 0.14);
+    --theme-line: rgba(206, 174, 51, 0.40);
+    --banner-ph-1: #453713;
+    --banner-ph-2: #000000;
+  }
+
+  /* ---------- 顶部：居中的游戏内守护者名片（480×112，参考图 472×110 ≈ 4.3:1） ---------- */
+  .vs-banner {
+    width: 480px;
+    height: 112px;
+    margin: 16px auto 0;      /* 居中（用户明确要求；不动 base 的 .banner-id 左对齐） */
+  }
+  .vs-banner .banner-content { left: 16px; right: 16px; }
+  .vs-banner .bid { gap: 14px; }
+  .vs-banner .bid-avatar {
+    flex: 0 0 86px;
+    width: 86px;
+    height: 86px;
+    border-radius: 4px;
+  }
+  /* ★ 2026-10-26 字号整体放大（原 21/13 偏小，QQ 端在手机上几乎看不清） */
+  .vs-banner .bid-name { font-size: 25px; line-height: 1.25; }
+  .vs-banner .bid-meta { font-size: 15px; margin-top: 4px; }
+  .vs-banner .bid-meta-rank::before,
+  .vs-banner .bid-meta-time::before { width: 12px; height: 12px; margin-right: 5px; }
+
+  /* ★ 2026-10-26：本地放大副标题 / 区块标题 / 页脚 —— 只影响本卡，
+     不动 base_card.css（那张底座被 20+ 张卡共用，动了要全量回归）。 */
+  .banner-sub { font-size: 15px; }
+  .section-title { font-size: 18px; letter-spacing: 2px; }
+  .footer { font-size: 15px; }
+
+  /* ---------- 武器条目：紧凑单行（2026-10-27 第四次定版）----------
+     结构：序号 → 武器图标(稀有度底色) → 框架方块 → 固定属性竖列 → 特性横排 → 位置标签
+     全部水平排列；图标统一 32~36px；间距 4~6px；卡片内边距/间距压到最小。 */
+  .vs-item {
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: #151a23;
+    padding: 5px 8px;
+    margin-bottom: 5px;
+    display: flex;
+    justify-content: flex-start;   /* 序号 + 武器图标靠左 */
+  }
+  .vs-item:last-child { margin-bottom: 0; }
+
+  .vs-strip {
+    display: flex; align-items: center; gap: 5px;
+    min-width: 0; width: 100%;
+  }
+  /* 序号（参考图左侧那个小数字） */
+  .vs-idx {
+    flex: none; width: 12px;
+    font-size: 12px; font-weight: 700; color: var(--text-faint);
+    text-align: center;
+  }
+  /* 武器本体：稀有度底色 + 方形小图（不再放大） */
+  .vs-icon {
+    flex: 0 0 34px;
+    width: 34px; height: 34px;
+    border-radius: 3px;
+    overflow: hidden;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .vs-icon img { width: 100%; height: 100%; object-fit: contain; display: block; }
+
+  /* 位置标签：小号胶囊，靠右对齐 */
+  .vs-owner {
+    flex: none;
+    margin-left: auto;
+    font-size: 11px; font-weight: 700; color: var(--theme);
+    border: 1px solid var(--theme-line); border-radius: 9px;
+    background: var(--theme-bg);
+    padding: 2px 7px;
+    white-space: nowrap;
+  }
+
+  /* 固定属性：每槽一小组、组内竖排 2 个（参考图左侧那一列）
+     ⚠️ 各列**垂直居中**（align-items:center）—— 参考图像素实测：每列的图标组
+        中心都落在同一条中轴上（2 个的一组占中、3 个的一组占上下、1 个的居中）。 */
+  .vs-attrs {
+    display: flex; align-items: center; gap: 4px; flex: none;
+  }
+  /* 特性：每槽一列、组内竖排 3 个（完整显示） */
+  .vs-perks {
+    display: flex; align-items: center; gap: 4px; flex: none;
+  }
+  .vs-attr-col, .vs-col { display: flex; flex-direction: column; gap: 3px; flex: none; }
+  /* 统一小尺寸图标 */
+  .vs-plug {
+    box-sizing: border-box;
+    width: 32px; height: 32px;
+    display: flex; align-items: center; justify-content: center;
+    overflow: hidden;
+  }
+  /* 金环圆 —— 已装备亮金环，备选暗环（圆形徽章素材） */
+  .vs-plug-circle {
+    border-radius: 50%;
+    border: 1.5px solid rgba(206, 174, 51, 0.28);
+    background: rgba(9, 12, 16, 0.55);
+    opacity: 0.5;
+  }
+  .vs-plug-circle.is-on {
+    border-color: #e8c84a;
+    opacity: 1;
+    background: rgba(20, 24, 32, 0.9);
+  }
+  /* 方形素材（框架白底块 / 统计图标 jpg）→ 方形容器，不压圆角 */
+  .vs-plug-square {
+    border-radius: 4px;
+    background: transparent;
+    border: 1px solid rgba(255, 255, 255, 0.10);
+    opacity: 0.85;
+  }
+  .vs-plug-square.is-on {
+    border-color: rgba(232, 200, 74, 0.75);
+    opacity: 1;
+  }
+  .vs-plug img { width: 100%; height: 100%; object-fit: contain; display: block; }
+  /* 圆形徽章 ⇒ 图标与容器都取 50% 圆角（金环正好包住圆盘） */
+  .vs-plug-circle img { border-radius: 50%; }
+  .vs-plug-square img { border-radius: 4px; }
+
+  /* 护甲：六维（官方图标 + 数值在下方）—— 同样压缩 */
+  .vs-stats {
+    display: flex; flex-wrap: wrap; align-items: flex-end;
+    gap: 6px 10px;
+  }
+  .vs-stat { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 32px; }
+  .vs-stat img { width: 26px; height: 26px; display: block; object-fit: contain; }
+  .vs-stat b { font-size: 13px; font-weight: 700; color: var(--theme); font-variant-numeric: tabular-nums; }
+  .vs-stat.is-zero img { opacity: 0.35; }
+  .vs-stat.is-zero b { color: var(--text-faint); }
+</style>
+</head>
+<body>
+<div class="card">
+
+  {# ---------- 顶部：居中的游戏内守护者名片 ---------- #}
+  <div class="banner banner-id vs-banner">
+    {% if banner_emblem_src is defined and banner_emblem_src %}
+      <img class="banner-bg" src="{{ banner_emblem_src }}" alt="">
+    {% else %}
+      <div class="banner-bg banner-placeholder"></div>
+    {% endif %}
+    <div class="banner-overlay"></div>
+    <div class="banner-content">
+      {% set meta = player_meta if player_meta is defined else {} %}
+      <div class="bid">
+        {% if banner_emblem_src is defined and banner_emblem_src %}
+          <span class="bid-avatar"><img src="{{ banner_emblem_src }}" alt=""></span>
+        {% endif %}
+        <div class="bid-text">
+          <div class="bid-name">{{ title }}</div>
+          {% if meta %}
+            <div class="bid-meta bid-meta-rank">守护者等级： {% if meta.get('rank') and meta.get('rank') != '0' %}{{ meta['rank'] }}级{% else %}—{% endif %}</div>
+            {% if meta.get('last_played') %}<div class="bid-meta bid-meta-time">上次在线： {{ meta['last_played'] }}</div>{% endif %}
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  {% if subtitle is defined and subtitle %}<div class="banner-sub">{{ subtitle }}</div>{% endif %}
+
+  {# ---------- 物品列表：多件垂直堆叠（每件一行） ---------- #}
+  {% if items %}
+  <div class="section" style="padding-top:10px">
+    <div class="section-title">搜索结果 · 「{{ query }}」 · {{ items | length }} 件</div>
+    {% for it in items %}
+      <div class="vs-item">
+        <div class="vs-strip">
+          <span class="vs-idx">{{ loop.index }}</span>
+          <span class="vs-icon" style="background:{{ it.rarity_color }}">
+            {% if it.icon_src %}<img src="{{ it.icon_src }}" alt="">{% endif %}
+          </span>
+
+          {% if it.kind == 'weapon' and it.weapon %}
+          {# 武器：框架方块 → 固定属性竖列 → 特性横排（一行到底） #}
+          {% if it.weapon.frame %}
+          <span class="vs-plug vs-plug-square" title="{{ it.weapon.frame.name }}">
+            {% if it.weapon.frame.icon_src %}<img src="{{ it.weapon.frame.icon_src }}" alt="">{% endif %}
+          </span>
+          {% endif %}
+
+          {% if it.weapon.attrs %}
+          <div class="vs-attrs">
+            {% for grp in it.weapon.attrs %}
+              <div class="vs-attr-col">
+                {% for p in grp.plugs %}
+                  <span class="vs-plug vs-plug-{{ p.shape }}{% if p.equipped %} is-on{% endif %}" title="{{ p.name }}">
+                    {% if p.icon_src %}<img src="{{ p.icon_src }}" alt="">{% endif %}
+                  </span>
+                {% endfor %}
+              </div>
+            {% endfor %}
+          </div>
+          {% endif %}
+
+          {% if it.weapon.perks %}
+          {# 特性：每个特性槽一列，竖排 3 个（完整显示，已装备亮金环在上） #}
+          <div class="vs-perks">
+            {% for grp in it.weapon.perks %}
+              <div class="vs-col">
+                {% for p in grp.plugs %}
+                  <span class="vs-plug vs-plug-{{ p.shape }}{% if p.equipped %} is-on{% endif %}" title="{{ p.name }}">
+                    {% if p.icon_src %}<img src="{{ p.icon_src }}" alt="">{% endif %}
+                  </span>
+                {% endfor %}
+              </div>
+            {% endfor %}
+          </div>
+          {% endif %}
+          {% endif %}
+
+          {% if it.kind == 'armor' and it.stats %}
+          {# 护甲：六维官方图标 + 数值在下方 #}
+          <div class="vs-stats">
+            {% for s in it.stats %}
+              <span class="vs-stat{% if not s.value %} is-zero{% endif %}" title="{{ s.name }}">
+                {% if s.icon_src %}<img src="{{ s.icon_src }}" alt="">{% endif %}
+                <b>{{ s.value }}</b>
+              </span>
+            {% endfor %}
+          </div>
+          {% endif %}
+
+          <span class="vs-owner">{{ it.owner }}</span>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <div class="footer">
+    <span>{{ footer_left }}</span>
+    <span>{{ footer_right }}</span>
+  </div>
+
+</div>
+</body>
+</html>

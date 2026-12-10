@@ -1,0 +1,1275 @@
+{
+  "version": 1,
+  "generated_at": "2026-10-13T04:54:37.464474+00:00",
+  "audited_accounts": 773,
+  "criteria": "gt>0 ⇒ UNSUPPORTED(defs_mismatch)；无指标 ⇒ UNSUPPORTED(no_career_metric)；eq≥20 且 gt==0 ⇒ SUPPORTED；其余 ⇒ UNVALIDATED。难度口径（P4）：标准/传说 → 标准，大师/巅峰 → 大师，其余后缀不参与统计。样本：离线全量（读 jiling.db 里全部队友 prior，773 个账号）；逐人重抓历史（按 instanceId 去重）与组件 1100。",
+  "families": {
+    "世界吞噬者，利维坦": {
+      "kind": "raid",
+      "status": "SUPPORTED",
+      "reason": "",
+      "metric_name": "世界吞噬者完成数",
+      "metric_hash": 2659534585,
+      "standard_only": true,
+      "evidence": {
+        "eq_windows_covered": 545,
+        "lt_window_short": 175,
+        "gt_defs_mismatch": 0,
+        "no_metric_observations": 0,
+        "standard_only_observations": 218,
+        "difficulty_metric_observations": 720,
+        "examples": []
+      },
+      "note": "实测从未出现 W > C，且 W == C 样本 545 例 ⇒ 允许闭合"
+    },
+    "二象性": {
+      "kind": "dungeon",
+      "status": "UNSUPPORTED",
+      "reason": "defs_mismatch",
+      "metric_name": "二象性完成数",
+      "metric_hash": 3862075762,
+      "standard_only": false,
+      "evidence": {
+        "eq_windows_covered": 207,
+        "lt_window_short": 54,
+        "gt_defs_mismatch": 17,
+        "no_metric_observations": 0,
+        "standard_only_observations": 0,
+        "difficulty_metric_observations": 0,
+        "examples": [
+          {
+            "mid": "4611686018508396715",
+            "mt": 3,
+            "W_family": 198,
+            "C_family": 197,
+            "W_slot": {
+              "标准": 168,
+              "大师": 30
+            },
+            "C_diff": {},
+            "scope": "family"
+          },
+          {
+            "mid": "4611686018475835545",
+            "mt": 3,
+            "W_family": 78,
+            "C_family": 77,
+            "W_slot": {
+              "标准": 75,
+              "大师": 3
+            },
+            "C_diff": {},
+            "scope": "family"
+          },
+          {
+            "mid": "4611686018485994194",
+            "mt": 3,
+            "W_family": 137,
+            "C_family": 133,
+            "W_slot": {
+              "标准": 82,
+              "大师": 55
+            },
+            "C_diff": {},
+            "scope": "family"
+          },
+          {
+            "mid": "4611686018484934630",
+            "mt": 3,
+            "W_family": 138,
+            "C_family": 137,
+            "W_slot": {
+              "标准": 64,
+              "大师": 74
+            },
+            "C_diff": {},
+            "scope": "family"
+          },
+          {
+            "mid": "4611686018493494400",
+            "mt": 3,
+            "W_family": 68,
+            "C_family": 67,
+            "W_slot": {
+              "标准": 48,
+              "大师": 20
+            },
+            "C_diff": {},
+            "scope": "family"
+          }
+        ]
+      },
+      "note": "实测 17 例 W > C（容忍上限 0），两套「完成」定义不一致 ⇒ 拒绝闭合"
+    },
+    "众神殿": {
+      "kind": "raid",
+      "status": "UNSUPPORTED",
+      "reason": "single_encounter",
+      "metric_name": null,
+      "metric_hash": null,
+      "standard_only": false,
+      "evidence": {
+        "eq_windows_covered": 0,
+        "lt_window_short": 0,
+        "gt_defs_mismatch": 0,
+        "no_metric_observations": 201,
+        "standard_only_observations": 0,
+        "difficulty_metric_observations": 0,
+        "examples": [],
+        "merged_from": [
+          "众神殿：革命暴动首领",
+          "众神殿：超越摩格斯",
+          "众神殿：辉煌卡鲁斯"
+        ],
+        "note": "2026-10-13 五次修订：3 个入口已合并成一行「众神殿」（用户规格）。对应 career 指标是遭遇战级的「众神殿遭遇战完成数 / 众神殿遭遇战导师」。"
+      },
+      "note": "活动为单遭遇 / 独立活动，completed==1 不能当完整副本完成"
+    },
+    "克洛塔的末日": {
+      "kind": "raid",
+      "status": "UNSUPPORTED",
+      "reason": "defs_mismatch",
+      "metric_name": "克洛塔的末日完成数",
+      "metric_hash": 2552956848,
+      "standard_only": false,
+      "evidence": {
+        "eq_windows_covered": 375,
+        "lt_window_short": 76,
+        "gt_defs_mismatch": 1,
+        "no_metric_observations": 0,
+        "standard_only_observations": 0,
+        "difficulty_metric_observations": 0,
+        "examples": [
+          {
+            "mid": "4611686018507027261",
+            "mt": 3,
+            "W_family": 56,
+            "C_family": 55,
+            "W_slot": {
+              "标准": 12,
+              "大师": 44
+            },
+            "C_diff": {},
+            "scope": "family"
+          }
+        ]
+      },
+      "note": "实测 1 例 W > C（容忍上限 0），两套「完成」定义不一致 ⇒ 拒绝闭合"
+    },
+    "分离教义": {
+      "kind": "dungeon",
+      "status": "SUPPORTED",
+      "reason": "",
+      "metric_name": "分离教义完成数",
+      "metric_hash": 2781975991,
+      "standard_only": false,
+      "evidence": {
+        "eq_windows_covered": 149,
+        "lt_window_short": 8,
+        "gt_defs_mismatch": 0,
+        "no_metric_observations": 0,
+        "standard_only_observations": 0,
+        "difficulty_metric_observations": 0,
+        "examples": []
+      },
+      "note": "实测从未出现 W > C，且 W == C 样本 149 例 ⇒ 允许闭合"
+    },
+    "利维坦": {
+      "kind": "raid",
+      "status": "UNSUPPORTED",
+      "reason": "defs_mismatch",
+      "metric_name": "利维坦完成数",
+      "metric_hash": 2486745106,
+      "standard_only": true,
+      "evidence": {
+        "eq_windows_covered": 278,
+        "lt_window_short": 437,
+        "gt_defs_mismatch": 5,
+        "no_metric_observations": 0,
+        "standard_only_observations": 44,
+        "difficulty_metric_observations": 720,
+        "examples": [
+          {
+            "mid": "4611686018495248723",
+            "mt": 3,
+            "W_family": 14,
+            "C_family": 14,
+            "W_slot": {
+              "标准": 4,
+              "大师": 10
+            },
+            "C_diff": {
+              "大师": 9
+            },
+            "scope": "standard_only"
+          },
+          {
+            "mid": "4611686018497024199",
+            "mt": 3,
+            "W_family": 21,
+            "C_family": 21,
+            "W_slot": {
+              "标准": 11,
+              "大师": 10
+            },
+            "C_diff": {
+              "大师": 9
+            },
+            "scope": "standard_only"
+          },
+          {
+            "mid": "4611686018470766915",
+            "mt": 3,
+            "W_family": 23,
+            "C_family": 36,
+            "W_slot": {
+              "标准": 15,
+              "大师": 8
+            },
+            "C_diff": {
+              "大师": 3
+            },
+            "scope": "standard_only"
+          },
+          {
+            "mid": "4611686018471289637",
+            "mt": 3,
+            "W_family": 6,
+            "C_family": 6,
+            "W_slot": {
+              "标准": 5,
+              "大师": 1
+            },
+            "C_diff": {
+              "大师": 0
+            },
+            "scope": "standard_only"
+          },
+          {
+            "mid": "4611686018470936997",
+            "mt": 3,
+            "W_family": 9,
+            "C_family": 15,
+            "W_slot": {
+              "标准": 4,
+              "大师": 5
+            },
+            "C_diff": {
+              "大师": 0
+            },
+            "scope": "standard_only"
+          }
+        ]
+      },
+      "note": "实测 5 例 W > C（容忍上限 0），两套「完成」定义不一致 ⇒ 拒绝闭合"
+    },
+    "利维坦，星之塔": {
+      "kind": "raid",
+      "status": "UNSUPPORTED",
+      "reason": "defs_mismatch",
+      "metric_name": "星之塔完成数",
+      "metric_hash": 700051716,
+      "standard_only": false,
+      "evidence": {
+        "eq_windows_covered": 473,
+        "lt_window_short": 120,
+        "gt_defs_mismatch": 127,
+        "no_metric_observations": 0,
+        "standard_only_observations": 185,
+        "difficulty_metric_observations": 720,
+        "examples": [
+          {
+            "mid": "4611686018493840697",
+            "mt": 3,
+            "W_family": 70,
+            "C_family": 2,
+            "W_slot": {
+              "标准": 70,
+              "大师": 0
+            },
+            "C_diff": {
+              "大师": 0
+            },
+            "scope": "family"
+          },
+          {
+            "mid": "4611686018494883796",
+            "mt": 3,
+            "W_family": 4,
+            "C_family": 3,
+            "W_slot": {
+              "标准": 3,
+              "大师": 1
+            },
+            "C_diff": {
+              "大师": 1
+            },
+            "scope": "family"
+          },
+          {
+            "mid": "4611686018489115413",
+            "mt": 3,
+            "W_family": 4,
+            "C_family": 2,
+            "W_slot": {
+              "标准": 2,
+              "大师": 2
+            },
+            "C_diff": {
+              "大师": 2
+            },
+            "scope": "family"
+          },
+          {
+            "mid": "4611686018496787753",
+            "mt": 3,
+            "W_family": 16,
+            "C_family": 1,
+            "W_slot": {
+              "标准": 1,
+              "大师": 15
+            },
+            "C_diff": {
+              "大师": 19
+            },
+            "scope": "family"
+          },
+          {
+            "mid": "4611686018493402713",
+            "mt": 3,
+            "W_family": 15,
+            "C_family": 13,
+            "W_slot": {
+              "标准": 10,
+              "大师": 5
+            },
+            "C_diff": {
+              "大师": 9
+            },
+            "scope": "family"
+          }
+        ]
+      },
+      "note": "实测 127 例 W > C（容忍上限 0），两套「完成」定义不一致 ⇒ 拒绝闭合"
+    },
+    "国王的陨落": {
+      "kind": "raid",
+      "status": "SUPPORTED",
+      "reason": "",
+      "metric_name": "国王的陨落完成数",
+      "metric_hash": 1624029217,
+      "standard_only": false,
+      "evidence": {
+        "eq_windows_covered": 367,
+        "lt_window_short": 168,
+        "gt_defs_mismatch": 0,
+        "no_metric_observations": 0,
+        "standard_only_observations": 0,
+        "difficulty_metric_observations": 0,
+        "examples": []
+      },
+      "note": "实测从未出现 W > C，且 W == C 样本 367 例 ⇒ 允许闭合"
+    },
+    "守望者尖塔": {
+      "kind": "dungeon",
+      "status": "SUPPORTED",
+      "reason": "",
+      "metric_name": "守望者尖塔完成数",
+      "metric_hash": 3702217360,
+      "standard_only": false,
+      "evidence": {
+        "eq_windows_covered": 213,
+        "lt_window_short": 45,
+        "gt_defs_mismatch": 0,
+        "no_metric_observations": 0,
+        "standard_only_observations": 0,
+        "difficulty_metric_observations": 0,
+        "examples": []
+      },
+      "note": "实测从未出现 W > C，且 W == C 样本 213 例 ⇒ 允许闭合"
+    },
+    "平衡": {
+      "kind": "dungeon",
+      "status": "SUPPORTED",
+      "reason": "",
+      "metric_name": "完成“平衡”地牢的场数",
+      "metric_hash": 1220559535,
+      "standard_only": false,
+      "evidence": {
+        "eq_windows_covered": 137,
+        "lt_window_short": 25,
+        "gt_defs_mismatch": 0,
+        "no_metric_observations": 0,
+        "standard_only_observations": 0,
+        "difficulty_metric_observations": 0,
+        "examples": []
+      },
+      "note": "实测从未出现 W > C，且 W == C 样本 137 例 ⇒ 允许闭合"
+    },
+    "异端深渊": {
+      "kind": "dungeon",
+      "status": "UNSUPPORTED",
+      "reason": "defs_mismatch",
+      "metric_name": "异端深渊完成数",
+      "metric_hash": 1451729471,
+      "standard_only": false,
+      "evidence": {
+        "eq_windows_covered": 179,
+        "lt_window_short": 140,
+        "gt_defs_mismatch": 3,
+        "no_metric_observations": 0,
+        "standard_only_observations": 0,
+        "difficulty_metric_observations": 0,
+        "examples": [
+          {
+            "mid": "4611686018494161934",
+            "mt": 3,
+            "W_family": 229,
+            "C_family": 226,
+            "W_slot": {
+              "标准": 229,
+              "大师": 0
+            },
+            "C_diff": {},
+            "scope": "family"
+          },
+          {
+            "mid": "4611686018497704283",
+            "mt": 3,
+            "W_family": 74,
+            "C_family": 73,
+            "W_slot": {
+              "标准": 74,
+              "大师": 0
+            },
+            "C_diff": {},
+            "scope": "family"
+          },
+          {
+            "mid": "4611686018499779666",
+            "mt": 3,
+            "W_family": 84,
+            "C_family": 83,
+            "W_slot": {
+              "标准": 84,
+              "大师": 0
+            },
+            "C_diff": {},
+            "scope": "family"
+          }
+        ]
+      },
+      "note": "实测 3 例 W > C（容忍上限 0），两套「完成」定义不一致 ⇒ 拒绝闭合"
+    },
+    "往日之苦": {
+      "kind": "raid",
+      "status": "UNSUPPORTED",
+      "reason": "defs_mismatch",
+      "metric_name": "往日之苦完成数",
+      "metric_hash": 1201631538,
+      "standard_only": false,
+      "evidence": {
+        "eq_windows_covered": 141,
+        "lt_window_short": 259,
+        "gt_defs_mismatch": 71,
+        "no_metric_observations": 1,
+        "standard_only_observations": 0,
+        "difficulty_metric_observations": 0,
+        "examples": [
+          {
+            "mid": "4611686018493840697",
+            "mt": 3,
+            "W_family": 16,
+            "C_family": 12,
+            "W_slot": {
+              "标准": 16
+            },
+            "C_diff": {},
+            "scope": "family"
+          },
+          {
+            "mid": "4611686018490378064",
+            "mt": 3,
+            "W_family": 43,
+            "C_family": 37,
+            "W_slot": {
+              "标准": 43
+            },
+            "C_diff": {},
+            "scope": "family"
+          },
+          {
+            "mid": "4611686018489115413",
+            "mt": 3,
+            "W_family": 21,
+            "C_family": 18,
+            "W_slot": {
+              "标准": 21
+            },
+            "C_diff": {},
+            "scope": "family"
+          },
+          {
+            "mid": "4611686018493402713",
+            "mt": 3,
+            "W_family": 42,
+            "C_family": 33,
+            "W_slot": {
+              "标准": 42
+            },
+            "C_diff": {},
+            "scope": "family"
+          },
+          {
+            "mid": "4611686018498815259",
+            "mt": 3,
+            "W_family": 45,
+            "C_family": 44,
+            "W_slot": {
+              "标准": 45
+            },
+            "C_diff": {},
+            "scope": "family"
+          }
+        ]
+      },
+      "note": "实测 71 例 W > C（容忍上限 0），两套「完成」定义不一致 ⇒ 拒绝闭合"
+    },
+    "忧愁王冠": {
+      "kind": "raid",
+      "status": "UNSUPPORTED",
+      "reason": "defs_mismatch",
+      "metric_name": "忧愁王冠完成数",
+      "metric_hash": 1815425870,
+      "standard_only": false,
+      "evidence": {
+        "eq_windows_covered": 141,
+        "lt_window_short": 190,
+        "gt_defs_mismatch": 96,
+        "no_metric_observations": 0,
+        "standard_only_observations": 0,
+        "difficulty_metric_observations": 0,
+        "examples": [
+          {
+            "mid": "4611686018499793664",
+            "mt": 3,
+            "W_family": 13,
+            "C_family": 7,
+            "W_slot": {
+              "标准": 13
+            },
+            "C_diff": {},
+            "scope": "family"
+          },
+          {
+            "mid": "4611686018493840697",
+            "mt": 3,
+            "W_family": 9,
+            "C_family": 7,
+            "W_slot": {
+              "标准": 9
+            },
+            "C_diff": {},
+            "scope": "family"
+          },
+          {
+            "mid": "4611686018494883796",
+            "mt": 3,
+            "W_family": 13,
+            "C_family": 12,
+            "W_slot": {
+              "标准": 13
+            },
+            "C_diff": {},
+            "scope": "family"
+          },
+          {
+            "mid": "4611686018490378064",
+            "mt": 3,
+            "W_family": 31,
+            "C_family": 24,
+            "W_slot": {
+              "标准": 31
+            },
+            "C_diff": {},
+            "scope": "family"
+          },
+          {
+            "mid": "4611686018493402713",
+            "mt": 3,
+            "W_family": 66,
+            "C_family": 63,
+            "W_slot": {
+              "标准": 66
+            },
+            "C_diff": {},
+            "scope": "family"
+          }
+        ]
+      },
+      "note": "实测 96 例 W > C（容忍上限 0），两套「完成」定义不一致 ⇒ 拒绝闭合"
+    },
+    "战争领主的废墟": {
+      "kind": "dungeon",
+      "status": "SUPPORTED",
+      "reason": "",
+      "metric_name": "战争领主的废墟完成数",
+      "metric_hash": 3932004679,
+      "standard_only": false,
+      "evidence": {
+        "eq_windows_covered": 195,
+        "lt_window_short": 41,
+        "gt_defs_mismatch": 0,
+        "no_metric_observations": 0,
+        "standard_only_observations": 0,
+        "difficulty_metric_observations": 0,
+        "examples": []
+      },
+      "note": "实测从未出现 W > C，且 W == C 样本 195 例 ⇒ 允许闭合"
+    },
+    "救赎的边缘": {
+      "kind": "raid",
+      "status": "SUPPORTED",
+      "reason": "",
+      "metric_name": "救赎的边缘完成数",
+      "metric_hash": 31271381,
+      "standard_only": false,
+      "evidence": {
+        "eq_windows_covered": 301,
+        "lt_window_short": 64,
+        "gt_defs_mismatch": 0,
+        "no_metric_observations": 0,
+        "standard_only_observations": 0,
+        "difficulty_metric_observations": 0,
+        "examples": []
+      },
+      "note": "实测从未出现 W > C，且 W == C 样本 301 例 ⇒ 允许闭合"
+    },
+    "救赎花园": {
+      "kind": "raid",
+      "status": "UNSUPPORTED",
+      "reason": "defs_mismatch",
+      "metric_name": "救赎花园完成数",
+      "metric_hash": 1168279855,
+      "standard_only": false,
+      "evidence": {
+        "eq_windows_covered": 326,
+        "lt_window_short": 383,
+        "gt_defs_mismatch": 5,
+        "no_metric_observations": 0,
+        "standard_only_observations": 0,
+        "difficulty_metric_observations": 0,
+        "examples": [
+          {
+            "mid": "4611686018490200214",
+            "mt": 3,
+            "W_family": 82,
+            "C_family": 81,
+            "W_slot": {
+              "标准": 82
+            },
+            "C_diff": {},
+            "scope": "family"
+          },
+          {
+            "mid": "4611686018493197453",
+            "mt": 3,
+            "W_family": 78,
+            "C_family": 77,
+            "W_slot": {
+              "标准": 78
+            },
+            "C_diff": {},
+            "scope": "family"
+          },
+          {
+            "mid": "4611686018497768458",
+            "mt": 3,
+            "W_family": 30,
+            "C_family": 29,
+            "W_slot": {
+              "标准": 30
+            },
+            "C_diff": {},
+            "scope": "family"
+          },
+          {
+            "mid": "4611686018498235390",
+            "mt": 3,
+            "W_family": 66,
+            "C_family": 65,
+            "W_slot": {
+              "标准": 66
+            },
+            "C_diff": {},
+            "scope": "family"
+          },
+          {
+            "mid": "4611686018493607795",
+            "mt": 3,
+            "W_family": 22,
+            "C_family": 21,
+            "W_slot": {
+              "标准": 22
+            },
+            "C_diff": {},
+            "scope": "family"
+          }
+        ]
+      },
+      "note": "实测 5 例 W > C（容忍上限 0），两套「完成」定义不一致 ⇒ 拒绝闭合"
+    },
+    "晚星之主": {
+      "kind": "dungeon",
+      "status": "SUPPORTED",
+      "reason": "",
+      "metric_name": "晚星之主完成数",
+      "metric_hash": 2695240656,
+      "standard_only": false,
+      "evidence": {
+        "eq_windows_covered": 166,
+        "lt_window_short": 10,
+        "gt_defs_mismatch": 0,
+        "no_metric_observations": 0,
+        "standard_only_observations": 0,
+        "difficulty_metric_observations": 0,
+        "examples": []
+      },
+      "note": "实测从未出现 W > C，且 W == C 样本 166 例 ⇒ 允许闭合"
+    },
+    "最后一愿": {
+      "kind": "raid",
+      "status": "UNSUPPORTED",
+      "reason": "defs_mismatch",
+      "metric_name": "最后一愿完成数",
+      "metric_hash": 905240985,
+      "standard_only": false,
+      "evidence": {
+        "eq_windows_covered": 258,
+        "lt_window_short": 278,
+        "gt_defs_mismatch": 153,
+        "no_metric_observations": 0,
+        "standard_only_observations": 0,
+        "difficulty_metric_observations": 0,
+        "examples": [
+          {
+            "mid": "4611686018493840697",
+            "mt": 3,
+            "W_family": 19,
+            "C_family": 13,
+            "W_slot": {
+              "标准": 19
+            },
+            "C_diff": {},
+            "scope": "family"
+          },
+          {
+            "mid": "4611686018490385288",
+            "mt": 3,
+            "W_family": 66,
+            "C_family": 57,
+            "W_slot": {
+              "标准": 66
+            },
+            "C_diff": {},
+            "scope": "family"
+          },
+          {
+            "mid": "4611686018490378064",
+            "mt": 3,
+            "W_family": 31,
+            "C_family": 15,
+            "W_slot": {
+              "标准": 31
+            },
+            "C_diff": {},
+            "scope": "family"
+          },
+          {
+            "mid": "4611686018491266150",
+            "mt": 3,
+            "W_family": 15,
+            "C_family": 14,
+            "W_slot": {
+              "标准": 15
+            },
+            "C_diff": {},
+            "scope": "family"
+          },
+          {
+            "mid": "4611686018489115413",
+            "mt": 3,
+            "W_family": 30,
+            "C_family": 14,
+            "W_slot": {
+              "标准": 30
+            },
+            "C_diff": {},
+            "scope": "family"
+          }
+        ]
+      },
+      "note": "实测 153 例 W > C（容忍上限 0），两套「完成」定义不一致 ⇒ 拒绝闭合"
+    },
+    "梦魇根源": {
+      "kind": "raid",
+      "status": "SUPPORTED",
+      "reason": "",
+      "metric_name": "梦魇根源完成数",
+      "metric_hash": 321051454,
+      "standard_only": false,
+      "evidence": {
+        "eq_windows_covered": 395,
+        "lt_window_short": 110,
+        "gt_defs_mismatch": 0,
+        "no_metric_observations": 0,
+        "standard_only_observations": 0,
+        "difficulty_metric_observations": 0,
+        "examples": []
+      },
+      "note": "实测从未出现 W > C，且 W == C 样本 395 例 ⇒ 允许闭合"
+    },
+    "永恒沙漠": {
+      "kind": "raid",
+      "status": "UNSUPPORTED",
+      "reason": "defs_mismatch",
+      "metric_name": "永恒沙漠完成数",
+      "metric_hash": 2326543328,
+      "standard_only": false,
+      "evidence": {
+        "eq_windows_covered": 205,
+        "lt_window_short": 20,
+        "gt_defs_mismatch": 1,
+        "no_metric_observations": 0,
+        "standard_only_observations": 0,
+        "difficulty_metric_observations": 0,
+        "examples": [
+          {
+            "mid": "4611686018499593713",
+            "mt": 3,
+            "W_family": 102,
+            "C_family": 101,
+            "W_slot": {
+              "标准": 102
+            },
+            "C_diff": {},
+            "scope": "family"
+          }
+        ]
+      },
+      "note": "实测 1 例 W > C（容忍上限 0），两套「完成」定义不一致 ⇒ 拒绝闭合"
+    },
+    "永恒沙漠（史诗）": {
+      "kind": "raid",
+      "status": "SUPPORTED",
+      "reason": "",
+      "metric_name": "永恒沙漠史诗突袭完成数",
+      "metric_hash": 2561845455,
+      "standard_only": false,
+      "evidence": {
+        "eq_windows_covered": 92,
+        "lt_window_short": 12,
+        "gt_defs_mismatch": 0,
+        "no_metric_observations": 0,
+        "standard_only_observations": 0,
+        "difficulty_metric_observations": 0,
+        "examples": []
+      },
+      "note": "实测从未出现 W > C，且 W == C 样本 92 例 ⇒ 允许闭合"
+    },
+    "深岩墓室": {
+      "kind": "raid",
+      "status": "UNSUPPORTED",
+      "reason": "defs_mismatch",
+      "metric_name": "“深岩墓室”完成数",
+      "metric_hash": 954805812,
+      "standard_only": false,
+      "evidence": {
+        "eq_windows_covered": 391,
+        "lt_window_short": 262,
+        "gt_defs_mismatch": 8,
+        "no_metric_observations": 0,
+        "standard_only_observations": 0,
+        "difficulty_metric_observations": 0,
+        "examples": [
+          {
+            "mid": "4611686018500405038",
+            "mt": 3,
+            "W_family": 108,
+            "C_family": 107,
+            "W_slot": {
+              "标准": 108
+            },
+            "C_diff": {},
+            "scope": "family"
+          },
+          {
+            "mid": "4611686018496667072",
+            "mt": 3,
+            "W_family": 177,
+            "C_family": 176,
+            "W_slot": {
+              "标准": 177
+            },
+            "C_diff": {},
+            "scope": "family"
+          },
+          {
+            "mid": "4611686018489649267",
+            "mt": 3,
+            "W_family": 56,
+            "C_family": 55,
+            "W_slot": {
+              "标准": 56
+            },
+            "C_diff": {},
+            "scope": "family"
+          },
+          {
+            "mid": "4611686018500539951",
+            "mt": 3,
+            "W_family": 179,
+            "C_family": 178,
+            "W_slot": {
+              "标准": 179
+            },
+            "C_diff": {},
+            "scope": "family"
+          },
+          {
+            "mid": "4611686018476489137",
+            "mt": 3,
+            "W_family": 66,
+            "C_family": 65,
+            "W_slot": {
+              "标准": 66
+            },
+            "C_diff": {},
+            "scope": "family"
+          }
+        ]
+      },
+      "note": "实测 8 例 W > C（容忍上限 0），两套「完成」定义不一致 ⇒ 拒绝闭合"
+    },
+    "深渊机灵": {
+      "kind": "dungeon",
+      "status": "SUPPORTED",
+      "reason": "",
+      "metric_name": "“深渊机灵”完成",
+      "metric_hash": 3846201365,
+      "standard_only": false,
+      "evidence": {
+        "eq_windows_covered": 182,
+        "lt_window_short": 61,
+        "gt_defs_mismatch": 0,
+        "no_metric_observations": 0,
+        "standard_only_observations": 0,
+        "difficulty_metric_observations": 0,
+        "examples": []
+      },
+      "note": "实测从未出现 W > C，且 W == C 样本 182 例 ⇒ 允许闭合"
+    },
+    "玻璃拱顶": {
+      "kind": "raid",
+      "status": "UNSUPPORTED",
+      "reason": "defs_mismatch",
+      "metric_name": "玻璃拱顶完成次数",
+      "metric_hash": 2506886274,
+      "standard_only": false,
+      "evidence": {
+        "eq_windows_covered": 376,
+        "lt_window_short": 239,
+        "gt_defs_mismatch": 3,
+        "no_metric_observations": 0,
+        "standard_only_observations": 0,
+        "difficulty_metric_observations": 0,
+        "examples": [
+          {
+            "mid": "4611686018499615605",
+            "mt": 3,
+            "W_family": 139,
+            "C_family": 138,
+            "W_slot": {
+              "标准": 132,
+              "大师": 7
+            },
+            "C_diff": {},
+            "scope": "family"
+          },
+          {
+            "mid": "4611686018470877228",
+            "mt": 3,
+            "W_family": 156,
+            "C_family": 155,
+            "W_slot": {
+              "标准": 144,
+              "大师": 12
+            },
+            "C_diff": {},
+            "scope": "family"
+          },
+          {
+            "mid": "4611686018511775565",
+            "mt": 3,
+            "W_family": 87,
+            "C_family": 86,
+            "W_slot": {
+              "标准": 78,
+              "大师": 9
+            },
+            "C_diff": {},
+            "scope": "family"
+          }
+        ]
+      },
+      "note": "实测 3 例 W > C（容忍上限 0），两套「完成」定义不一致 ⇒ 拒绝闭合"
+    },
+    "破碎王座": {
+      "kind": "dungeon",
+      "status": "UNSUPPORTED",
+      "reason": "defs_mismatch",
+      "metric_name": "破碎王座完成数",
+      "metric_hash": 1339818929,
+      "standard_only": false,
+      "evidence": {
+        "eq_windows_covered": 14,
+        "lt_window_short": 187,
+        "gt_defs_mismatch": 101,
+        "no_metric_observations": 17,
+        "standard_only_observations": 0,
+        "difficulty_metric_observations": 0,
+        "examples": [
+          {
+            "mid": "4611686018499146968",
+            "mt": 3,
+            "W_family": 136,
+            "C_family": 3,
+            "W_slot": {
+              "标准": 136
+            },
+            "C_diff": {},
+            "scope": "family"
+          },
+          {
+            "mid": "4611686018493014772",
+            "mt": 3,
+            "W_family": 169,
+            "C_family": 82,
+            "W_slot": {
+              "标准": 169
+            },
+            "C_diff": {},
+            "scope": "family"
+          },
+          {
+            "mid": "4611686018493273146",
+            "mt": 3,
+            "W_family": 22,
+            "C_family": 14,
+            "W_slot": {
+              "标准": 22
+            },
+            "C_diff": {},
+            "scope": "family"
+          },
+          {
+            "mid": "4611686018490803272",
+            "mt": 3,
+            "W_family": 75,
+            "C_family": 20,
+            "W_slot": {
+              "标准": 75
+            },
+            "C_diff": {},
+            "scope": "family"
+          },
+          {
+            "mid": "4611686018503259760",
+            "mt": 3,
+            "W_family": 18,
+            "C_family": 3,
+            "W_slot": {
+              "标准": 18
+            },
+            "C_diff": {},
+            "scope": "family"
+          }
+        ]
+      },
+      "note": "实测 101 例 W > C（容忍上限 0），两套「完成」定义不一致 ⇒ 拒绝闭合"
+    },
+    "贪婪之握": {
+      "kind": "dungeon",
+      "status": "UNSUPPORTED",
+      "reason": "defs_mismatch",
+      "metric_name": "贪婪之握完成数",
+      "metric_hash": 451157118,
+      "standard_only": false,
+      "evidence": {
+        "eq_windows_covered": 200,
+        "lt_window_short": 86,
+        "gt_defs_mismatch": 10,
+        "no_metric_observations": 0,
+        "standard_only_observations": 0,
+        "difficulty_metric_observations": 0,
+        "examples": [
+          {
+            "mid": "4611686018503259760",
+            "mt": 3,
+            "W_family": 104,
+            "C_family": 102,
+            "W_slot": {
+              "标准": 64,
+              "大师": 40
+            },
+            "C_diff": {},
+            "scope": "family"
+          },
+          {
+            "mid": "4611686018432398216",
+            "mt": 2,
+            "W_family": 42,
+            "C_family": 41,
+            "W_slot": {
+              "标准": 17,
+              "大师": 25
+            },
+            "C_diff": {},
+            "scope": "family"
+          },
+          {
+            "mid": "4611686018501500103",
+            "mt": 3,
+            "W_family": 154,
+            "C_family": 153,
+            "W_slot": {
+              "标准": 74,
+              "大师": 80
+            },
+            "C_diff": {},
+            "scope": "family"
+          },
+          {
+            "mid": "4611686018484934630",
+            "mt": 3,
+            "W_family": 90,
+            "C_family": 89,
+            "W_slot": {
+              "标准": 46,
+              "大师": 44
+            },
+            "C_diff": {},
+            "scope": "family"
+          },
+          {
+            "mid": "4611686018490045201",
+            "mt": 3,
+            "W_family": 40,
+            "C_family": 39,
+            "W_slot": {
+              "标准": 16,
+              "大师": 24
+            },
+            "C_diff": {},
+            "scope": "family"
+          }
+        ]
+      },
+      "note": "实测 10 例 W > C（容忍上限 0），两套「完成」定义不一致 ⇒ 拒绝闭合"
+    },
+    "门徒誓约": {
+      "kind": "raid",
+      "status": "UNSUPPORTED",
+      "reason": "defs_mismatch",
+      "metric_name": "门徒誓约完成次数",
+      "metric_hash": 3585185883,
+      "standard_only": false,
+      "evidence": {
+        "eq_windows_covered": 406,
+        "lt_window_short": 172,
+        "gt_defs_mismatch": 1,
+        "no_metric_observations": 0,
+        "standard_only_observations": 0,
+        "difficulty_metric_observations": 0,
+        "examples": [
+          {
+            "mid": "4611686018520377330",
+            "mt": 3,
+            "W_family": 92,
+            "C_family": 90,
+            "W_slot": {
+              "标准": 86,
+              "大师": 6
+            },
+            "C_diff": {},
+            "scope": "family"
+          }
+        ]
+      },
+      "note": "实测 1 例 W > C（容忍上限 0），两套「完成」定义不一致 ⇒ 拒绝闭合"
+    },
+    "预言": {
+      "kind": "dungeon",
+      "status": "UNSUPPORTED",
+      "reason": "defs_mismatch",
+      "metric_name": "预言完成数",
+      "metric_hash": 352659556,
+      "standard_only": false,
+      "evidence": {
+        "eq_windows_covered": 201,
+        "lt_window_short": 122,
+        "gt_defs_mismatch": 4,
+        "no_metric_observations": 0,
+        "standard_only_observations": 0,
+        "difficulty_metric_observations": 0,
+        "examples": [
+          {
+            "mid": "4611686018489351753",
+            "mt": 3,
+            "W_family": 29,
+            "C_family": 28,
+            "W_slot": {
+              "标准": 29
+            },
+            "C_diff": {},
+            "scope": "family"
+          },
+          {
+            "mid": "4611686018495120096",
+            "mt": 3,
+            "W_family": 123,
+            "C_family": 122,
+            "W_slot": {
+              "标准": 123
+            },
+            "C_diff": {},
+            "scope": "family"
+          },
+          {
+            "mid": "4611686018499485925",
+            "mt": 3,
+            "W_family": 49,
+            "C_family": 47,
+            "W_slot": {
+              "标准": 49
+            },
+            "C_diff": {},
+            "scope": "family"
+          },
+          {
+            "mid": "4611686018500405038",
+            "mt": 3,
+            "W_family": 51,
+            "C_family": 50,
+            "W_slot": {
+              "标准": 51
+            },
+            "C_diff": {},
+            "scope": "family"
+          }
+        ]
+      },
+      "note": "实测 4 例 W > C（容忍上限 0），两套「完成」定义不一致 ⇒ 拒绝闭合"
+    }
+  }
+}

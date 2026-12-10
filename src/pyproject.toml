@@ -1,0 +1,32 @@
+# ===========================================================================
+# 机灵大哥 · 项目定义
+#
+# 本文件承担两个职责：
+#   1. [project]  —— PEP 621 项目元数据（供工具链识别项目边界）；
+#   2. [tool.nonebot] —— NoneBot 插件目录声明，由 bot.py 的
+#      nonebot.load_from_toml() 在启动时读取。
+#
+# 依赖清单以同目录的 requirements.txt 为唯一来源，此处刻意不重复声明
+# [project].dependencies，避免两处版本号漂移。
+# ===========================================================================
+
+[project]
+name = "qqbot-jiling"
+version = "0.1.0"
+description = "机灵大哥 —— 《命运2》数据查询 QQ 机器人（NoneBot2 + QQ 开放平台官方机器人 · Webhook）"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "Proprietary" }
+authors = [{ name = "JilingBot Contributors" }]
+
+[tool.nonebot]
+# 插件目录：飞牛 fnOS 绝对路径（容器内外路径一致，勿改为相对路径）。
+# 目录中以 `_` 开头的模块不会被加载。
+plugin_dirs = ["/app/plugins"]
+
+# 适配器声明：仅供 nb-cli 等工具链识别，实际注册在 bot.py 中完成
+# （nonebot2 没有 load_adapter()，用 driver.register_adapter()）。
+adapters = ["nonebot.adapters.qq"]
+
+# 刻意不写 plugins 键：留空表示「只按 plugin_dirs 扫描」，
+# 写成 plugins = [...] 会触发 load_from_toml 的旧格式告警。

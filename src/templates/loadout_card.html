@@ -1,0 +1,237 @@
+{#
+  当前配装卡片（/配装，U-5 + V 批次参考游戏内「CURRENT LOADOUT」版式重排）
+
+  变量（示例见 core/card_samples.loadout）：
+    sections: [{
+      class_label, light, last_played,
+      emblem_src, emblem_bg_src,          # 徽章方图 / 徽章横幅背景
+      subclass: {name, icon_src, ability_icons:[uri]} | None,   # 分支/技能
+      artifact: {name, icon_src, light, mod_icons:[uri]} | None, # 神器+已选模组
+      weapons: [{name, slot, rarity, icon_src, light, intrinsic, perk_icons:[uri]}],
+      armors:  [{name, slot, rarity, icon_src, mods:[{name, icon_src}]}],
+      stats:   [{name, value, icon_src}], total   # X-1：六维图标 = DestinyStatDefinition 官方图
+    }]
+    title="当前配装"（顶部不再放玩家名片 —— 名片下沉到每个职业区块，V-3）
+
+  布局：标题横幅 → 每职业：横幅名片（徽章背景+ID+职业+光等+上次在线+右侧六维）
+        → 分支/技能行 → 神器行 → 武器 | 护甲 双列（每行图标+名称+perk/模组图标行）。
+  ⚠️ 图标缺失时不渲染占位（零占位铁律）。
+#}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<style>{{ base_css|safe }}</style>
+<style>
+  :root {
+    --theme: #26c6da;
+    --theme-bg: rgba(38, 198, 218, 0.14);
+    --theme-line: rgba(38, 198, 218, 0.40);
+    --rarity-color: #26c6da;
+    --banner-ph-1: #10454d;
+    --banner-ph-2: #000000;
+  }
+
+  /* ===== 职业横幅名片（游戏内样式，V-3）===== */
+  .char-banner {
+    position: relative;
+    height: 92px;
+    border-radius: 8px;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    background: #141b26;
+  }
+  .char-banner .cb-bg {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    object-fit: cover; object-position: left center;
+  }
+  .char-banner .cb-shade {
+    position: absolute; inset: 0;
+    background: linear-gradient(90deg, rgba(10, 14, 20, 0.82) 0%, rgba(10, 14, 20, 0.45) 55%, rgba(10, 14, 20, 0.65) 100%);
+  }
+  .char-banner .cb-content {
+    position: absolute; inset: 0;
+    display: flex; align-items: center; gap: 12px;
+    padding: 10px 14px;
+  }
+  .cb-emblem { flex: 0 0 44px; width: 44px; height: 44px; border-radius: 4px; overflow: hidden; background: rgba(0,0,0,0.4); }
+  .cb-emblem img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .cb-id { font-size: 18px; font-weight: 700; color: #fff; line-height: 1.2; }
+  .cb-meta { font-size: 11px; color: rgba(255, 255, 255, 0.78); margin-top: 2px; }
+  .cb-caption { font-size: 9px; letter-spacing: 1.5px; color: rgba(255, 255, 255, 0.5); margin-top: 3px; }
+  /* 右侧角色属性：2×3 小格 */
+  .cb-stats {
+    margin-left: auto;
+    display: grid; grid-template-columns: repeat(3, 58px); gap: 4px 10px;
+  }
+  .cb-stat { display: flex; align-items: center; gap: 4px; justify-content: flex-end; }
+  .cb-stat img { width: 13px; height: 13px; }
+  .cb-stat .v { font-size: 13px; font-weight: 700; color: #fff; font-variant-numeric: tabular-nums; }
+
+  /* ===== 行条：分支 / 神器 ===== */
+  .rowbar {
+    display: flex; align-items: center; gap: 8px;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
+    padding: 8px 12px; margin-top: 10px;
+  }
+  .rowbar .rb-label { font-size: 11px; color: var(--text-faint); flex: 0 0 62px; }
+  .rowbar .rb-ico { flex: 0 0 24px; width: 24px; height: 24px; }
+  .rowbar .rb-ico img { display: block; width: 100%; height: 100%; object-fit: contain; }
+  .rowbar .rb-name { font-size: 12px; font-weight: 700; flex: 0 0 auto; max-width: 150px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rb-icons { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; }
+  .rb-icons img { width: 20px; height: 20px; object-fit: contain; }
+
+  /* ===== 武器 / 护甲 双列 ===== */
+  .equip-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; margin-top: 10px; }
+  .col-title { font-size: 11px; letter-spacing: 1px; color: var(--text-faint); margin-bottom: 6px; }
+  .eq-row {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
+    padding: 8px 10px; margin-bottom: 6px;
+  }
+  .eq-top { display: flex; align-items: center; gap: 8px; }
+  .eq-ico { flex: 0 0 34px; width: 34px; height: 34px; border-radius: 4px; background: rgba(0,0,0,0.35); overflow: hidden; }
+  .eq-ico img { display: block; width: 100%; height: 100%; object-fit: contain; }
+  .eq-main { flex: 1 1 auto; min-width: 0; }
+  .eq-name { font-size: 12px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .eq-sub { font-size: 10px; color: var(--text-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
+  .eq-light { flex: 0 0 auto; font-size: 12px; font-weight: 700; color: var(--text-dim); font-variant-numeric: tabular-nums; }
+  .eq-icons { display: flex; gap: 3px; margin-top: 6px; flex-wrap: wrap; }
+  .eq-icons img { width: 18px; height: 18px; object-fit: contain; }
+
+  .r-exotic { color: #ceae33; }
+  .r-legend { color: #b06bcf; }
+  .r-rare   { color: #5aa9f0; }
+  .r-common { color: #93a1b3; }
+</style>
+</head>
+<body>
+<div class="card">
+
+  <div class="rarity-bar"></div>
+
+  {# ---------- 顶部标题横幅（不放玩家名片，V-3） ---------- #}
+  <div class="banner">
+    {% if screenshot_src %}
+      <img class="banner-bg" src="{{ screenshot_src }}" alt="">
+    {% else %}
+      <div class="banner-bg banner-placeholder"></div>
+    {% endif %}
+    <div class="banner-overlay"></div>
+    <div class="banner-content">
+      <h1 class="title">{{ title }}</h1>
+      {% if subtitle %}<p class="subtitle">{{ subtitle }}</p>{% endif %}
+      {% if chips %}
+        <div class="chips">
+          {% for chip in chips %}<span class="chip{% if loop.first %} chip-rarity{% endif %}">{{ chip }}</span>{% endfor %}
+        </div>
+      {% endif %}
+    </div>
+  </div>
+
+  {% for sec in sections %}
+  <div class="section" style="{% if loop.first %}padding-top:16px;{% else %}padding-top:14px;{% endif %}">
+
+    {# ---- 横幅名片 ---- #}
+    <div class="char-banner">
+      {% if sec.emblem_bg_src is defined and sec.emblem_bg_src %}
+        <img class="cb-bg" src="{{ sec.emblem_bg_src }}" alt="">
+      {% elif sec.emblem_src is defined and sec.emblem_src %}
+        <img class="cb-bg" src="{{ sec.emblem_src }}" alt="">
+      {% endif %}
+      <div class="cb-shade"></div>
+      <div class="cb-content">
+        <span class="cb-emblem">{% if sec.emblem_src %}<img src="{{ sec.emblem_src }}" alt="">{% endif %}</span>
+        <div>
+          <div class="cb-id">{{ player_name | default('守护者') }}{% if sec.light %} · {{ sec.light }}{% endif %}</div>
+          <div class="cb-meta">{{ sec.class_label }}{% if sec.last_played is defined and sec.last_played %} · 上次在线 {{ sec.last_played }}{% endif %}</div>
+          <div class="cb-caption">CURRENT LOADOUT · 当前配装</div>
+        </div>
+        {% if sec.stats %}
+        <div class="cb-stats">
+          {% for s in sec.stats %}
+            <div class="cb-stat">
+              {% if s.icon_src is defined and s.icon_src %}<img src="{{ s.icon_src }}" alt="">{% endif %}
+              <span class="v">{{ s.value }}</span>
+            </div>
+          {% endfor %}
+        </div>
+        {% endif %}
+      </div>
+    </div>
+
+    {# ---- 分支 / 技能 ---- #}
+    {% if sec.subclass %}
+    <div class="rowbar">
+      <span class="rb-label">分支 / 技能</span>
+      <span class="rb-ico">{% if sec.subclass.icon_src %}<img src="{{ sec.subclass.icon_src }}" alt="">{% endif %}</span>
+      <span class="rb-name">{{ sec.subclass.name }}</span>
+      <div class="rb-icons">
+        {% for p in sec.subclass.ability_icons %}<img src="{{ p }}" alt="">{% endfor %}
+      </div>
+    </div>
+    {% endif %}
+
+    {# ---- 神器 + 已选模组 ---- #}
+    {% if sec.artifact %}
+    <div class="rowbar">
+      <span class="rb-label">神器</span>
+      <span class="rb-ico">{% if sec.artifact.icon_src %}<img src="{{ sec.artifact.icon_src }}" alt="">{% endif %}</span>
+      <span class="rb-name">{{ sec.artifact.name }}</span>
+      <div class="rb-icons">
+        {% for p in sec.artifact.mod_icons | default([]) %}<img src="{{ p }}" alt="">{% endfor %}
+      </div>
+    </div>
+    {% endif %}
+
+    {# ---- 武器 | 护甲 双列 ---- #}
+    <div class="equip-grid">
+      <div>
+        <div class="col-title">武器</div>
+        {% for w in sec.weapons %}
+          <div class="eq-row">
+            <div class="eq-top">
+              <span class="eq-ico">{% if w.icon_src %}<img src="{{ w.icon_src }}" alt="">{% endif %}</span>
+              <div class="eq-main">
+                <div class="eq-name">{{ w.name }}</div>
+                <div class="eq-sub {% if w.rarity == '异域' %}r-exotic{% elif w.rarity == '传说' %}r-legend{% elif w.rarity == '稀有' %}r-rare{% endif %}">{{ w.rarity }}{% if w.intrinsic %} · {{ w.intrinsic }}{% endif %}</div>
+              </div>
+              {% if w.light %}<span class="eq-light">{{ w.light }}</span>{% endif %}
+            </div>
+            {% if w.perk_icons %}
+              <div class="eq-icons">{% for p in w.perk_icons %}<img src="{{ p }}" alt="">{% endfor %}</div>
+            {% endif %}
+          </div>
+        {% endfor %}
+      </div>
+      <div>
+        <div class="col-title">护甲</div>
+        {% for a in sec.armors %}
+          <div class="eq-row">
+            <div class="eq-top">
+              <span class="eq-ico">{% if a.icon_src %}<img src="{{ a.icon_src }}" alt="">{% endif %}</span>
+              <div class="eq-main">
+                <div class="eq-name">{{ a.name }}</div>
+                <div class="eq-sub {% if a.rarity == '异域' %}r-exotic{% elif a.rarity == '传说' %}r-legend{% endif %}">{{ a.slot }} · {{ a.rarity }}</div>
+              </div>
+            </div>
+            {% if a.mods %}
+              <div class="eq-icons">
+                {% for m in a.mods %}{% if m.icon_src %}<img src="{{ m.icon_src }}" title="{{ m.name }}" alt="">{% endif %}{% endfor %}
+              </div>
+            {% endif %}
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+
+  <div class="footer">
+    <span>{{ footer_left }}</span>
+    <span>{{ footer_right }}</span>
+  </div>
+
+</div>
+</body>
+</html>

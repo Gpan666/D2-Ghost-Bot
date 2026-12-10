@@ -1,0 +1,672 @@
+{#
+  机灵大哥 · 武器卡片模板
+  ------------------------------------------------------------------
+  约束（改模板前请先读）：
+    1. **零外部资源** —— 不得出现 <link>/<script>/<img src="http...">。
+       渲染器会把所有 http(s) 子资源直接 abort 并打警告；容器内也没有外网。
+       **图片只允许 file:// 本地路径**（由 core/image_cache.py 提前下载到本地）。
+       ⚠️ 因此渲染器必须让页面本身是 file:// 文档（page.goto(file://…)）：
+          实测 page.set_content()（origin=about:blank）下 Chromium 会拒载
+          file:// 子资源，图标会「一张都不显示」且没有任何报错。
+    2. **只用系统字体** —— 容器装了 fonts-noto-cjk，故首选 Noto Sans CJK SC；
+       后面几项是开发机（Windows/macOS）的兜底，方便本地出图预览。
+    3. **不要用动画/过渡** —— 截图可能落在动画中间帧，导致同一份数据出图不一致。
+    4. 必须内联 CSS，不引外部样式表。
+    5. 宽度固定 800px（html/body 都写死 + 渲染侧 clip 双保险），高度由内容自适应。
+       ⚠️ 800 是**CSS 逻辑宽度**：plugins/weapon.py 用 scale=2 渲染，
+       物理输出 1600px 宽。改样式时按 800 排版即可，别把尺寸写成 1600。
+
+  版面结构（自上而下）：
+    .rarity-bar    稀有度色带（4px）
+    .banner        800x160 游戏内截图横幅：截图 + 左深右透遮罩 + 左下「武器名 / chips」
+    .frame-block   框架（固有特性），独立成行、色条贴左边
+    .section       基础属性
+    .section       PERK 池
+    .section       描述
+    .footer
+
+  模板变量：
+    name, type, rarity, damage_type, ammo_type, description, item_hash,
+    screenshot_local, screenshot_src,     # 顶部 banner 截图：本地路径 / file:// URL
+    icon_local, icon_src,                 # 武器图标（当前版面未使用，留作备用）
+    frame:      { name, description, icon, icon_local, icon_src } | None
+    stats:      [{ name, value, max, numeric }, ...]
+    perk_pools: [{ title, perks: [{ name, icon, icon_local, icon_src }], more }, ...]
+
+  ⚠️ 为什么 src 用 *_src 而不是自己拼 `file://{{ ..._local }}`：
+     那样在 Linux（容器）下正好，但在 Windows（开发机）下会拼成
+     `file://C:\Users\…` —— Chromium 认不出来，本地就没法预览验证；而且不会做
+     URL 百分号转义（路径带空格/中文就废）。所以由 Python 侧用 Path.as_uri()
+     产出正确的 file:// URL，模板只负责放进 src。
+
+  ⚠️ 下面这组 {% set %} 必须**放在最前面**：CSS 里就用了 rarity_color / perk_colors，
+     而 Jinja 是自上而下求值的，赋值放后面会被判为未定义变量。
+#}
+{# 稀有度配色：按中文名映射（Manifest 的 tierTypeName 已是本地化中文，
+   所以不要用 tierType 数字判断 —— 那里 Legendary=5 / Exotic=6，很容易记反） #}
+{% set rarity_map = {
+     '异域': '#ceae33', 'Exotic': '#ceae33',
+     '传说': '#a17fd6', 'Legendary': '#a17fd6',
+     '稀有': '#5076a3', 'Rare': '#5076a3',
+     '罕见': '#4a8f3c', 'Uncommon': '#4a8f3c',
+     '普通': '#c8cfd8', 'Common': '#c8cfd8'
+} %}
+{% set rarity_tint_map = {
+     '异域': 'rgba(206,174,51,0.16)', 'Exotic': 'rgba(206,174,51,0.16)',
+     '传说': 'rgba(161,127,214,0.16)', 'Legendary': 'rgba(161,127,214,0.16)',
+     '稀有': 'rgba(80,118,163,0.16)', 'Rare': 'rgba(80,118,163,0.16)',
+     '罕见': 'rgba(74,143,60,0.16)', 'Uncommon': 'rgba(74,143,60,0.16)',
+     '普通': 'rgba(200,207,216,0.14)', 'Common': 'rgba(200,207,216,0.14)'
+} %}
+{# Perk 列主题色：按列顺序循环取。只在现有深色面板上加点缀，不引入新色系。 #}
+{% set perk_colors = ['#5aa9f0', '#ceae33', '#4fc08d', '#a17fd6', '#d98b3a', '#4fc0c0'] %}
+{% set rarity_key = rarity|default('', true) %}
+{% set rarity_color = rarity_map.get(rarity_key, '#8a94a6') %}
+{% set rarity_tint = rarity_tint_map.get(rarity_key, 'rgba(138,148,166,0.14)') %}
+{# 图片统一成「有 src 就画图、没有就回退占位」的两分支写法 #}
+{% set shot_src = screenshot_src|default('', true) %}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<style>
+  :root {
+    /* ★ 2026-10-22 配色改版：**告别纯黑，改深空蓝灰**。
+       纯黑 (#000) 在 QQ 聊天气泡里像「缺了一块的黑洞」，而且和截图衔接处是硬切；
+       带一点蓝调的深灰既能压住画面，又能和游戏截图/深色聊天气泡融在一起。
+
+       色阶（自下而上，明度递增，全部带同一支蓝紫调，不掺无彩灰）：
+         L0 卡底   #161a23   ← 整体背景
+         L1 面板   #1f2531   ← Perk 列面板 / 描述块
+         L2 小件   #293140   ← Perk 列内的条目
+         L3 底槽   #2c3745   ← 属性条底槽
+       描边一律走半透明白（rgba(255,255,255,.08)），不用实色 ——
+       半透明描边在任何底色上都不会留下「贴纸边」。 */
+    --bg: #161a23;
+    --panel: #1f2531;
+    --panel-2: #293140;
+    --line: rgba(255, 255, 255, 0.08);
+    --track: #2c3745;
+    --grad-panel: linear-gradient(180deg, #232a38 0%, #1a2029 100%);
+    --grad-raised: linear-gradient(180deg, #2b3341 0%, #222936 100%);
+    --grad-card: radial-gradient(1100px 240px at 50% 0%, #1c2231 0%, rgba(28, 34, 49, 0) 100%), #161a23;
+    --hi-edge: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    /* 正文三级文字：在 #161a23 上对比度分别是 ~13:1 / ~7:1 / ~5:1，
+       最弱的 --text-faint 也过 WCAG AA（4.5:1），不像原来那样发灰发闷。 */
+    --text: #e8edf4;
+    --text-dim: #9aa8ba;
+    --text-faint: #7b8798;
+    --accent: #5aa9f0;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    /* 固定宽度：PNG 宽度恒为 800，高度由内容撑开 */
+    width: 800px;
+    -webkit-font-smoothing: antialiased;
+    font-family: 'Noto Sans CJK SC', 'Noto Sans CJK', 'Source Han Sans SC',
+                 'Microsoft YaHei', 'PingFang SC', 'Hiragino Sans GB',
+                 'Noto Color Emoji', sans-serif;
+    color: var(--text);
+  }
+
+  .card {
+    width: 800px;
+    /* 与底座同款的顶部微光，避免整卡死黑一块 */
+    background: var(--grad-card);
+    padding: 0;
+    overflow: hidden;
+  }
+
+  /* ---------- 稀有度色带：卡片最顶端的一条细线 ---------- */
+  /* 留着的原因：banner 里虽然有稀有度 chip，但色带是「一眼扫过去就能分稀有度」的
+     那个信号；去掉了卡片的稀缺感会明显变弱。它只是 4px，不抢 banner。 */
+  .rarity-bar {
+    height: 4px;
+    background: {{ rarity_color }};
+  }
+
+  /* ---------- 顶部 banner：游戏内截图铺满 ---------- */
+  /* 结构（三层叠放，靠 z-index 而不是文档流）：
+         .banner-bg      截图本体（或无图时的渐变占位）
+         .banner-overlay 左深→右透的遮罩（保证左边压字可读性）
+         .banner-content 武器名 + chips（贴左下，left/right 各 28px 与其它区块对齐）
+     ⚠️ 三者都是 position:absolute + inset/坐标，所以顺序可以任意，但
+        .banner-content 必须显式 z-index:1 —— 它在 DOM 里最后，可是同属 absolute
+        层叠上下文中「后来居上」只在没 z-index 时才成立，写出来更稳。 */
+  .banner {
+    position: relative;
+    /* 高度 280px（2026-09-23 用户要求加长：160px 只露出武器的下半截，
+       截图 16:9 在 800×280 = 2.86:1 下能完整看到武器主体）。
+       高度依然写死——它是「横幅」不是「内容块」，不随文字多少漂移。 */
+    width: 800px;
+    height: 280px;
+    overflow: hidden;
+  }
+
+  .banner-bg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    /* cover：截图是 16:9，容器 800x160 是 5:1，会纵向裁掉一部分 —— 宁可裁也不要压扁 */
+    object-fit: cover;
+    object-position: center;
+    display: block;
+  }
+
+  /* 没截图时的占位：对角线渐变，绝不留白（白块会被当成「图挂了」） */
+  .banner-placeholder {
+    background: linear-gradient(135deg, #2b3548 0%, #1b2130 100%);
+  }
+
+  /* ★ Banner 底部渐隐：把截图下沿**平滑过渡**到卡片底色 #161a23。
+     没有这一层时，截图是「啪」地切断在 280px 处，和下面的蓝灰区块之间
+     有一道肉眼可见的硬边（纯黑时代更明显，因为截图底噪偏蓝）。
+     ⚠️ z-index 不给值：DOM 里它排在 .banner-content 之前，而 content 显式
+        z-index:1 ⇒ 渐隐层永远压不到武器名/chips 上。 */
+  .banner-fade {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 110px;
+    background: linear-gradient(
+      180deg,
+      rgba(22, 26, 35, 0) 0%,
+      rgba(22, 26, 35, 0.55) 45%,
+      rgba(22, 26, 35, 0.88) 75%,
+      #161a23 100%
+    );
+  }
+
+  /* 无截图时的替代视觉（2026-09-26）：渐变底 + 右侧居中的**武器图标**。
+     ⚠️ 刻意不让 icon 平铺 banner：icon 只有 96×96，拉到 800×280 会糊成一块色斑；
+        所以按原始比例放大到 200px 放在右侧，左边留给武器名/chips（那里有遮罩压暗）。 */
+  .banner-icon-hero {
+    position: absolute;
+    top: 50%;
+    right: 10%;
+    width: 200px;
+    height: 200px;
+    transform: translateY(-50%);
+    object-fit: contain;
+    opacity: 0.95;
+    filter: drop-shadow(0 8px 28px rgba(0, 0, 0, 0.6));
+  }
+
+  /* 左深→右透的遮罩。
+     ⚠️ 两侧「停也很重要」：0% 处 0.95 保证左边文字压得住，100% 处 **完全 0** 保证
+        右侧截图一点不被灰雾蒙住 —— 这是「右侧保持清晰」的关键，别为了保险把它拉到 0.2。 */
+  .banner-overlay {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      90deg,
+      rgba(26, 33, 43, 0.95) 0%,
+      rgba(26, 33, 43, 0.85) 35%,
+      rgba(26, 33, 43, 0.35) 65%,
+      rgba(26, 33, 43, 0) 100%
+    );
+  }
+
+  .banner-content {
+    position: absolute;
+    left: 28px;
+    right: 28px;
+    bottom: 18px;
+    z-index: 1;
+  }
+
+  .banner .name {
+    font-size: 32px;
+    font-weight: 700;
+    line-height: 1.1;
+    letter-spacing: 0.5px;
+    margin: 0 0 10px;
+    color: #fff;
+    /* 文字阴影而不是「再加一层黑底」：截图明度不固定，
+       纯靠底色容易在亮图上失效，阴影在亮暗两端都压得住 */
+    text-shadow: 0 2px 8px rgba(0, 0, 0, 0.6);
+    /* 名称可能很长，超出用省略号，避免把卡片撑破 */
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .banner .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 9px;
+  }
+
+  /* 2026-09-26 与 base_card.css 对齐：补齐 padding / 圆角 / 字号 ——
+     原先这里只写了底色与描边，字号落回浏览器默认、内边距为 0，chips 又挤又不齐。 */
+  .banner .chip {
+    display: inline-block;
+    font-size: 15px;
+    line-height: 1;
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: rgba(34, 42, 56, 0.78);
+    border: 1px solid rgba(255, 255, 255, 0.20);
+    /* ⚠️ backdrop-filter 在无头 Chromium 里依赖构建参数，不一定生效；
+       所以它只做「锦上添花」，可读性全押在上面那层半透明底色 —— 就算失效也不糊。 */
+    backdrop-filter: blur(4px);
+  }
+
+  /* 稀有度标签要在一堆灰 chip 里跳出来：用稀有度色做文字+描边，底色压深 */
+  .banner .chip-rarity {
+    color: {{ rarity_color }};
+    border-color: {{ rarity_color }};
+    background: rgba(0, 0, 0, 0.45);
+    font-weight: 700;
+    backdrop-filter: blur(4px);
+  }
+
+  /* ---------- 框架（固有特性）：武器的身份标签 ---------- */
+  /* 刻意做成「标签」而不是普通信息块：稀有度底色 + 左侧色条，跟属性/Perk 区分开。
+
+     ⚠️ 这里**横向铺满整张卡片**（margin 左右都为 0），而不是像 .section / .desc 那样
+        留 28px 边距。原因：它是「贴在 header 正下方的身份条」，色条必须落在卡片
+        最左边缘才能和上方 header（图标左边缘）形成同一条视觉竖线；留了边距就会
+        变成「悬空的一小块」。
+
+     内容对齐仍然靠「边框 + 内边距」凑出 28px，不用 margin：
+         左侧：border-left 3px + padding-left 25px = 28px
+         右侧：padding-right 28px
+     这样图标/文字与上方武器名的左边界严格对齐，右边界也不会撞到卡片。 */
+  .frame-block {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin: 16px 0 18px 0;
+    padding: 10px 28px 10px 25px;
+    /* 从左到右淡出：纯色块在卡片右边缘会戛然而止，留下一道突兀的硬边 */
+    background: linear-gradient(90deg, {{ rarity_tint }} 0%, rgba(0, 0, 0, 0) 85%);
+    border-left: 3px solid {{ rarity_color }};
+    /* 贴边后再加圆角，视觉上像「一张浮着的贴纸」，去掉 */
+    border-radius: 0;
+  }
+
+  /* ⚠️ 2026-09-26：去掉圆形边框与底色、尺寸 36 → 48px。
+     ⚠️ 2026-10-26 **实测**：框架图标（速射框架 / 攻击型框架 / 传承PR-55框架）是
+        **方形白底块**（alpha 掩膜实测：外轮廓是方阵，只在画布最外 2~4px 透明，
+        内部镂空是图案本身）⇒ **不能加 50% 圆角**，否则把方块裁成圆、丢掉四角。
+        真 perk（回转弹药等）才是圆形徽章（掩膜是标准圆盘）。
+        所以：框架保持方形原样，perk 单独用 50% 圆角（见 .perk-dot img）。 */
+  .frame-icon {
+    width: 48px;
+    height: 48px;
+    flex: 0 0 48px;
+    color: {{ rarity_color }};
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 1;
+    /* 首字徽标（无图时）用 flex 居中；有图时是 <img> 直接铺满 */
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    object-fit: contain;
+  }
+
+  .frame-main { flex: 1 1 auto; min-width: 0; }
+
+  .frame-name {
+    font-size: 16px;
+    font-weight: 700;
+    color: {{ rarity_color }};
+    margin: 0 0 4px;
+    letter-spacing: 0.3px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .frame-desc {
+    font-size: 13px;
+    color: var(--text-faint);
+    /* 允许折行：框架描述是解读这条框架的关键信息，单行截断会把重点吃掉。
+       （原来用 nowrap + ellipsis，一长就只剩「使用隼月造成最后一击和精准命中会获得…」） */
+    white-space: normal;
+    overflow-wrap: break-word;
+    line-height: 1.5;
+  }
+
+  /* ---------- 区块通用 ---------- */
+  .section { padding: 0 28px 20px; }
+
+  .section-title {
+    font-size: 12px;
+    letter-spacing: 2px;
+    color: var(--text-faint);
+    margin: 0 0 12px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  /* ---------- 属性：左右分栏 ---------- */
+  .stats {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 30px;
+    row-gap: 12px;
+  }
+
+  .stat-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 5px;
+  }
+
+  .stat-name { font-size: 15px; color: var(--text-dim); }
+
+  .stat-value {
+    font-size: 17px;
+    font-weight: 700;
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .bar {
+    height: 6px;
+    border-radius: 3px;
+    background: var(--track);
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.55);
+    overflow: hidden;
+  }
+
+  /* 纯数字属性不画条，但保留等高占位以对齐左右两列 */
+  .bar-barless { background: transparent; }
+
+  .bar-fill {
+    height: 100%;
+    border-radius: 3px;
+    background: {{ 'var(--accent)' }};
+  }
+  .bar-high { background: #4fc08d; }
+  .bar-mid  { background: #5aa9f0; }
+  .bar-low  { background: #d98b3a; }
+
+  /* ---------- Perk 池：每列一个 socket，各带主题色 ---------- */
+  .perks {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    /* align-items:start 让每列按自身内容高度收缩。
+       默认是 stretch，会让只有 1 个 perk 的列被拉到和 12 个 perk 的列一样高，
+       留下一大片难看的空白。 */
+    align-items: start;
+    gap: 14px;
+  }
+
+  /* 主题色通过内联 --pc / --pc-bg / --pc-line 三个变量注入（见下方循环），
+     CSS 只负责怎么用 —— 这样加列/改色只动模板顶部那个数组，不用碰样式。 */
+  .perk-col {
+    background: var(--panel);
+    border: 1px solid var(--pc-line);
+    border-radius: 8px;
+    padding: 0 0 10px;
+    /* 裁掉标题栏的直角，让圆角跟着列走 */
+    overflow: hidden;
+  }
+
+  .perk-title {
+    padding: 9px 10px;
+    background: var(--pc-bg);
+    color: var(--pc);
+    border-bottom: 1px solid var(--pc-line);
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    text-align: center;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .perk-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 10px 10px 0;
+  }
+
+  /* 横向三段：图标位 / 名称 / 百分比位。
+     左右两段等宽（各 20px）+ 名称 flex:1 居中 ⇒ 名称在整行里视觉居中。 */
+  .perk {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--panel-2);
+    border-radius: 5px;
+    padding: 4px 6px;
+  }
+
+  /* ⚠️ 2026-09-26：20→28px、去掉圆形裁剪与描边。
+     perk 图标在游戏里就是完整方形（自带底纹），裁成 20px 的圆后细节全糊，
+     描边还盖住图标边缘。现在按原始方块放大显示。
+     ⚠️ 2026-10-26 再修正：实测真 perk 素材（回转弹药等）是**圆形徽章**
+        （alpha 掩膜 = 标准圆盘，本地缓存 60 张 perk 图标全是圆的），
+        所以 img 补 50% 圆角 —— 圆角对齐素材真实轮廓，一个像素都不会裁掉，
+        视觉上从「方块里塞个圆」变成「一枚干净的圆形图标」。 */
+  .perk-dot {
+    width: 28px;
+    height: 28px;
+    flex: 0 0 28px;
+    color: var(--pc);
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+
+  /* 图标位里的 <img>：铺满 28x28 方块、不裁剪；50% 圆角对齐素材真实轮廓（见上） */
+  .perk-dot img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    border-radius: 50%;
+  }
+
+  .perk-name {
+    flex: 1 1 auto;
+    min-width: 0;
+    text-align: center;
+    font-size: 14px;
+    color: var(--text);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* 百分比位：当前数据没有百分比，固定显示占位短横线，不编造数据 */
+  .perk-pct {
+    flex: 0 0 24px;
+    text-align: right;
+    font-size: 13px;
+    color: var(--text-faint);
+  }
+
+  .perk-more {
+    font-size: 13px;
+    color: var(--text-faint);
+    padding: 1px 4px 0;
+    text-align: center;
+  }
+
+  .empty { font-size: 15px; color: var(--text-faint); }
+
+  /* ---------- 描述 / 页脚 ---------- */
+  .desc {
+    font-size: 14px;
+    line-height: 1.7;
+    color: var(--text-dim);
+    background: var(--panel);
+    border-left: 3px solid {{ rarity_color }};
+    border-radius: 0 6px 6px 0;
+    padding: 12px 16px;
+    margin: 0;
+  }
+
+  .footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 4px;
+    padding: 12px 28px 16px;
+    border-top: 1px solid var(--line);
+    font-size: 13px;
+    color: var(--text-faint);
+  }
+
+  .footer .hash { font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+<div class="card">
+
+  <div class="rarity-bar"></div>
+
+  <div class="banner">
+    {% if shot_src %}
+      <img class="banner-bg" src="{{ shot_src }}" alt="">
+    {% else %}
+      {# 没下到截图：先铺对角线渐变兜底（绝不留白），再用武器图标做视觉主体。
+         ⚠️ Manifest 里的 screenshot 可能指向 CDN 死链（实测 593808239.jpg 返回 404），
+            所以「下不到图」是数据层面的常态，必须有降级路径。 #}
+      <div class="banner-bg banner-placeholder"></div>
+      {% set hero = icon_src|default('', true) %}
+      {% if hero %}<img class="banner-icon-hero" src="{{ hero }}" alt="">{% endif %}
+    {% endif %}
+    <div class="banner-overlay"></div>
+    <div class="banner-fade"></div>
+    <div class="banner-content">
+      <h1 class="name">{{ name }}</h1>
+      <div class="chips">
+        {% if rarity_key %}<span class="chip chip-rarity">{{ rarity_key }}</span>{% endif %}
+        {% if type|default('', true) %}<span class="chip">{{ type }}</span>{% endif %}
+        {% if damage_type|default('', true) %}<span class="chip">{{ damage_type }}</span>{% endif %}
+        {% if ammo_type|default('', true) %}<span class="chip">{{ ammo_type }}</span>{% endif %}
+      </div>
+    </div>
+  </div>
+
+  {# 框架（固有特性）：紧贴武器名下方渲染。
+     必须写 `frame is defined and frame` —— Jinja 环境用的是 StrictUndefined，
+     单独写 {% if frame %} 在调用方没传该变量时（如离线的示例数据）会直接抛异常。 #}
+  {% if frame is defined and frame %}
+  <div class="frame-block">
+    {% if frame.icon_src|default('', true) %}
+      <img class="frame-icon" src="{{ frame.icon_src }}" alt="">
+    {% else %}
+      <div class="frame-icon">{{ (frame.name|default('?', true))[:1] }}</div>
+    {% endif %}
+    <div class="frame-main">
+      <div class="frame-name">{{ frame.name }}</div>
+      {% if frame.description|default('', true) %}
+        <div class="frame-desc">{{ frame.description }}</div>
+      {% endif %}
+    </div>
+  </div>
+  {% endif %}
+
+  {% if stats %}
+  <div class="section">
+    <div class="section-title">基础属性</div>
+    <div class="stats">
+      {% for stat in stats %}
+        {# 分母优先 displayMaximum（Manifest 里 maximum 多为 0）；再兜 100 #}
+        {% set denom = stat.max if stat.max else 100 %}
+        {% set raw_pct = (stat.value / denom * 100) if denom else 0 %}
+        {% set pct = [[raw_pct, 0] | max, 100] | min %}
+        <div class="stat">
+          <div class="stat-head">
+            <span class="stat-name">{{ stat.name }}</span>
+            <span class="stat-value">{{ stat.value }}</span>
+          </div>
+          {% if stat.numeric|default(false, true) %}
+            {# 纯数字属性（每分钟发射数 / 弹匣 / 后坐方向）：游戏里就不画进度条。
+               这里留一个等高的透明占位，保证左右两列的基线仍然对齐。 #}
+            <div class="bar bar-barless"></div>
+          {% else %}
+            <div class="bar">
+              <div class="bar-fill {% if pct >= 70 %}bar-high{% elif pct >= 40 %}bar-mid{% else %}bar-low{% endif %}"
+                   style="width: {{ pct | round(1) }}%"></div>
+            </div>
+          {% endif %}
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+  {% if perk_pools %}
+  <div class="section">
+    <div class="section-title">PERK 池</div>
+    <div class="perks">
+      {% for pool in perk_pools %}
+        {# 按列序循环取主题色，并把三个派生色算好塞进 CSS 变量：
+             --pc      主题色本身（标题文字 / 图标描边）
+             --pc-bg   18% 不透明底色（标题栏）
+             --pc-line 40% 不透明描边（列边框、标题下边线）
+           ⚠️ 必须写 int(base=16) **关键字**形式！Jinja 的 do_int 签名是
+              (value, default=0, base=10)，写成 `| int(16)` 会把 16 绑到 **default**、
+              base 仍是 10 ⇒ int('5a', 10) 抛错后返回默认值 16，
+              于是所有列都变成 rgba(16,16,16,·)（近似黑），主题色静默失效。
+           不用 color-mix()：这样渲染结果完全可控，不赌浏览器对 CSS 新特性的实现。 #}
+        {% set pc = perk_colors[loop.index0 % (perk_colors | length)] %}
+        {% set pr = pc[1:3] | int(base=16) %}
+        {% set pg = pc[3:5] | int(base=16) %}
+        {% set pb = pc[5:7] | int(base=16) %}
+        <div class="perk-col"
+             style="--pc: {{ pc }}; --pc-bg: rgba({{ pr }},{{ pg }},{{ pb }},0.18); --pc-line: rgba({{ pr }},{{ pg }},{{ pb }},0.40);">
+          <div class="perk-title">{{ pool.title }}</div>
+          <div class="perk-list">
+            {# perk 已是 dict（name / icon / icon_local / icon_src），不再是裸字符串 #}
+            {% for perk in pool.perks %}
+              <div class="perk">
+                <span class="perk-dot">
+                  {% if perk.icon_src|default('', true) %}
+                    <img src="{{ perk.icon_src }}" alt="">
+                  {% else %}
+                    {{ perk.name[:1] }}
+                  {% endif %}
+                </span>
+                <span class="perk-name">{{ perk.name }}</span>
+                <span class="perk-pct">—</span>
+              </div>
+            {% endfor %}
+            {% if pool.more|default(0) %}
+              <div class="perk-more">…另有 {{ pool.more }} 个</div>
+            {% endif %}
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+  {% if description|default('', true) %}
+  <div class="section">
+    <p class="desc">{{ description }}</p>
+  </div>
+  {% endif %}
+
+  <div class="footer">
+    <span>机灵大哥 · 数据来自 Bungie Manifest</span>
+    {% if item_hash|default('', true) %}<span class="hash">hash {{ item_hash }}</span>{% endif %}
+  </div>
+
+</div>
+</body>
+</html>

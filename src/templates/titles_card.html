@@ -1,0 +1,192 @@
+{#
+  称号与封印卡片（/称号）
+
+  变量（组装方 core/player_stats.build_titles_card_data）：
+    banner_emblem_src / player_meta：玩家名片（与 /raid 同款）
+    current: [{hash, title, seal, icon_src, owned, progress, total, text, pct}]  现有称号
+    legacy:  同上                                                               传承称号
+    owned_total / total / equipped：chips 用
+    chips / title / footer_*：外壳
+
+  布局（用户规格）：banner → 「现有称号」三段网格 → 「传承称号」三段网格。
+  视觉规则：
+    · 已获得（state & 1）：金色描边 + 金底 + 金色称号名 + 进度显示满分 N/N
+    · 未获得：灰色描边 + 白色称号名 + 进度显示真实 M/N
+  每格四行信息：图标 → 称号名 → 所属封印 → 进度。
+#}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<style>{{ base_css|safe }}</style>
+<style>
+  :root {
+    --theme: #a17fd6;
+    --theme-bg: rgba(161, 127, 214, 0.14);
+    --theme-line: rgba(161, 127, 214, 0.40);
+    --rarity-color: #a17fd6;
+    --banner-ph-1: #3a2b52;
+    --banner-ph-2: #000000;
+    --gold: #ceae33;
+    --gold-line: rgba(206, 174, 51, 0.55);
+    --gold-bg: rgba(206, 174, 51, 0.12);
+  }
+
+  /* 区块标题：居中 + 主题紫（用户明确要求居中） */
+  .tsec {
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 3px;
+    color: var(--theme);
+    text-align: center;
+    margin: 18px 0 12px;
+  }
+
+  .tgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+
+  .tcell {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    border: 1px solid var(--line);
+    background: var(--panel);
+    min-width: 0;
+  }
+  /* 已获得：金色描边 + 金底 */
+  .tcell.owned { border-color: var(--gold-line); background: var(--gold-bg); }
+
+  /* 证章图标（2026-09-24 修「显示不全/被裁切」）：
+     · 容器**不锁固定高度**，宽度统一 48px；
+     · 图片用 contain + width/height auto ⇒ 按原始比例完整显示，绝不裁切；
+     · 去掉 overflow:hidden（它会把非正方形图标的两侧切掉）。
+     ⚠️ 以前是 cover + overflow:hidden + 44×44：凡是原始比例不是正方形 /
+        画布略大于容器的证章都会被切一圈，看起来像「显示不全」。 */
+  .t-icon {
+    width: 48px;
+    flex: 0 0 48px;
+    border-radius: 8px;
+    object-fit: contain;
+    background: var(--panel-2);
+    border: 1px solid var(--line);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-faint);
+    font-size: 16px;
+    font-weight: 700;
+  }
+  .tcell.owned .t-icon { border-color: var(--gold-line); color: var(--gold); }
+  /* 只给宽度上限、不给高度 ⇒ 高度按图片原始比例算，不会被拉伸或裁切 */
+  .t-icon img { display: block; max-width: 100%; max-height: 48px; width: auto; height: auto; object-fit: contain; }
+
+  .t-main { min-width: 0; flex: 1 1 auto; }
+  .t-name { font-size: 14px; font-weight: 700; color: #fff; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tcell.owned .t-name { color: var(--gold); }
+  .t-seal { font-size: 12px; color: var(--text-dim); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .t-prog { font-size: 12px; color: var(--text-faint); margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .tcell.owned .t-prog { color: var(--gold); }
+
+  .empty { font-size: 12px; color: var(--text-faint); text-align: center; padding: 6px 0 2px; }
+</style>
+</head>
+<body>
+<div class="card">
+
+  <div class="rarity-bar"></div>
+
+  {# ---------- banner：玩家名片 ---------- #}
+  <div class="banner banner-id">
+    {% if banner_emblem_src is defined and banner_emblem_src %}
+      <img class="banner-bg" src="{{ banner_emblem_src }}" alt="">
+    {% else %}
+      <div class="banner-bg banner-placeholder"></div>
+    {% endif %}
+    <div class="banner-overlay"></div>
+    <div class="banner-content">
+      {% set meta = player_meta if player_meta is defined else {} %}
+      {# 玩家名片（统一规格）：方图 48 + 守护者名 16px + 等级/光等/上次在线 11px，
+         高 64px、宽随内容自适应，不加边框 #}
+      <div class="bid">
+        {% if banner_emblem_src is defined and banner_emblem_src %}
+          <span class="bid-avatar"><img src="{{ banner_emblem_src }}" alt=""></span>
+        {% endif %}
+        <div class="bid-text">
+          <div class="bid-name">{{ title }}</div>
+          {% if meta %}
+            <div class="bid-meta bid-meta-rank">守护者等级： {% if meta.get('rank') and meta.get('rank') != '0' %}{{ meta['rank'] }}级{% else %}—{% endif %}</div>
+            {% if meta.get('last_played') %}<div class="bid-meta bid-meta-time">上次在线： {{ meta['last_played'] }}</div>{% endif %}
+          {% else %}
+            <div class="bid-meta">{{ subtitle }}</div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  {% if subtitle is defined and subtitle and meta %}<div class="banner-sub">{{ subtitle }}{% if meta.get('class_label') %} · {{ meta['class_label'] }}{% endif %}</div>{% endif %}
+
+  {# chips 放不进 474×96 的玩家名片，移到名片下方一行（与卡片内边距对齐） #}
+  {% if chips %}
+  <div class="banner-chips">
+    {% for chip in chips %}<span class="chip{% if loop.first %} chip-rarity{% endif %}">{{ chip }}</span>{% endfor %}
+  </div>
+  {% endif %}
+
+  {# ---------- 区块一：现有称号 ---------- #}
+  <div class="section" style="padding-top:8px">
+    <div class="tsec">现有称号 · {{ current | length }}</div>
+    {% if current %}
+      <div class="tgrid">
+        {% for t in current %}
+          <div class="tcell{% if t.owned %} owned{% endif %}">
+            {% if t.icon_src %}
+              <span class="t-icon"><img src="{{ t.icon_src }}" alt=""></span>
+            {% else %}
+              <span class="t-icon">{{ t.title[:1] }}</span>
+            {% endif %}
+            <div class="t-main">
+              <div class="t-name">{{ t.title }}</div>
+              <div class="t-seal">{{ t.seal }}</div>
+              <div class="t-prog">{{ t.text }}</div>
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="empty">本地数据里没有现有称号定义。</div>
+    {% endif %}
+  </div>
+
+  {# ---------- 区块二：传承称号 ---------- #}
+  {% if legacy %}
+  <div class="section" style="padding-top:0">
+    <div class="tsec">传承称号 · {{ legacy | length }}</div>
+    <div class="tgrid">
+      {% for t in legacy %}
+        <div class="tcell{% if t.owned %} owned{% endif %}">
+          {% if t.icon_src %}
+            <span class="t-icon"><img src="{{ t.icon_src }}" alt=""></span>
+          {% else %}
+            <span class="t-icon">{{ t.title[:1] }}</span>
+          {% endif %}
+          <div class="t-main">
+            <div class="t-name">{{ t.title }}</div>
+            <div class="t-seal">{{ t.seal }}</div>
+            <div class="t-prog">{{ t.text }}</div>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="footer">
+    <span>{{ footer_left }}</span>
+    <span>{{ footer_right }}</span>
+  </div>
+
+</div>
+</body>
+</html>

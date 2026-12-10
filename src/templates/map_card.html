@@ -1,0 +1,98 @@
+{#
+  副本地图卡片（/地图）
+
+  变量（示例见 core/card_samples.map_card）：
+    mechanics: [{name, desc}]   阶段机制说明
+
+  布局：banner → 机制阶段（左序号条 + 右说明，编号由 loop.index 生成，
+  数据里不存序号 —— 阶段永远是从 1 开始的连续整数，存了反而会和顺序不一致）。
+#}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<style>{{ base_css|safe }}</style>
+<style>
+  :root {
+    --theme: #4aa3e0;
+    --theme-bg: rgba(74, 163, 224, 0.14);
+    --theme-line: rgba(74, 163, 224, 0.40);
+    --rarity-color: #4aa3e0;
+    --banner-ph-1: #143a56;
+    --banner-ph-2: #000000;
+  }
+
+  .phase {
+    display: flex;
+    gap: 12px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .phase:last-child { border-bottom: none; }
+
+  .phase-no {
+    flex: 0 0 30px;
+    height: 30px;
+    border-radius: 6px;
+    background: var(--theme-bg);
+    border: 1px solid var(--theme-line);
+    color: var(--theme);
+    font-size: 13px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .phase-main { flex: 1 1 auto; min-width: 0; }
+  .phase-name { font-size: 13px; font-weight: 700; margin-bottom: 4px; }
+  .phase-desc { font-size: 12px; color: var(--text-dim); line-height: 1.6; }
+</style>
+</head>
+<body>
+<div class="card">
+
+  <div class="rarity-bar"></div>
+
+  <div class="banner">
+    {% if screenshot_src %}
+      <img class="banner-bg" src="{{ screenshot_src }}" alt="">
+    {% else %}
+      <div class="banner-bg banner-placeholder"></div>
+    {% endif %}
+    <div class="banner-overlay"></div>
+    <div class="banner-content">
+      <h1 class="title">{{ title }}</h1>
+      {% if subtitle %}<p class="subtitle">{{ subtitle }}</p>{% endif %}
+      {% if chips %}
+        <div class="chips">
+          {% for chip in chips %}<span class="chip{% if loop.first %} chip-rarity{% endif %}">{{ chip }}</span>{% endfor %}
+        </div>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if mechanics is defined and mechanics %}
+  <div class="section" style="padding-top:18px">
+    <div class="section-title">阶段机制</div>
+    {% for mech in mechanics %}
+      <div class="phase">
+        <span class="phase-no">{{ loop.index }}</span>
+        <div class="phase-main">
+          <div class="phase-name">{{ mech.name }}</div>
+          <div class="phase-desc">{{ mech.desc }}</div>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <div class="footer">
+    <span>{{ footer_left }}</span>
+    <span>{{ footer_right }}</span>
+  </div>
+
+</div>
+</body>
+</html>

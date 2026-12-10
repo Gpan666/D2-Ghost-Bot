@@ -1,0 +1,210 @@
+{#
+  周常卡片（/周常）—— 本周（周三 01:00 BJT 起）完成的突袭与地牢（绿色主题）
+
+  变量（组装方 core/weekly_stats.build_weekly_card_data）：
+    banner_emblem_src / player_meta / chips / title / footer_*：外壳（与 /raid 同款名片）
+    subtitle：本周窗口 MM-DD 至 MM-DD
+    raids:    [{name, difficulty, count, cover_src}]  本周完成过的突袭（按名称排序）
+    dungeons: 同上（地牢）
+    sections: [{class_label, light, emblem_src, raids, dungeons, raid_count, dungeon_count, clears}]
+              按角色分组（反馈 U-1）——每职业各自完成的突袭/地牢
+    raid_count / dungeon_count：区块标题计数
+    refresh_text：距下次刷新的倒计时
+
+  完成判定不在模板里做：数据层已逐条拉 PGCR 校验 completed=1（见 weekly_stats）。
+#}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<style>{{ base_css|safe }}</style>
+<style>
+  :root {
+    --theme: #4fc08d;
+    --theme-bg: rgba(79, 192, 141, 0.14);
+    --theme-line: rgba(79, 192, 141, 0.40);
+    --rarity-color: #4fc08d;
+    --banner-ph-1: #17402f;
+    --banner-ph-2: #000000;
+  }
+
+  .runs { display: flex; flex-direction: column; gap: 8px; }
+  .run {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-left: 3px solid var(--theme);
+    border-radius: 8px;
+    padding: 8px 12px 8px 10px;
+    min-width: 0;
+  }
+  .run-cover {
+    position: relative;
+    flex: 0 0 96px;
+    width: 96px;
+    height: 54px;
+    border-radius: 6px;
+    overflow: hidden;
+    background: linear-gradient(135deg, var(--banner-ph-1) 0%, var(--banner-ph-2) 100%);
+  }
+  /* 96×54 本身就是 16:9（与 pgcrImage 的 1280×720 同比例），cover 不会裁；
+     仍改 contain 兜底：万一某张图比例不同，宁可留边也不要裁掉副本图。 */
+  .run-cover img { display: block; width: 100%; height: 100%; object-fit: contain; }
+  .run-body { flex: 1 1 auto; min-width: 0; }
+  .run-name {
+    display: flex; align-items: baseline; gap: 8px;
+    font-size: 15px; font-weight: 700; color: var(--text);
+  }
+  .run-name .diff {
+    font-size: 11px; font-weight: 600; color: var(--theme);
+    border: 1px solid var(--theme-line); border-radius: 3px;
+    padding: 0 5px; line-height: 1.6; white-space: nowrap;
+  }
+  .run-sub { font-size: 11px; color: var(--text-faint); margin-top: 2px; }
+  .run-done {
+    flex: none;
+    display: inline-flex; align-items: center; gap: 6px;
+    font-size: 13px; font-weight: 700; color: var(--theme);
+    font-variant-numeric: tabular-nums;
+  }
+  .run-done .tick {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 20px; height: 20px; border-radius: 50%;
+    background: var(--theme-bg); border: 1px solid var(--theme-line);
+    font-size: 12px; color: var(--theme);
+  }
+  .empty { font-size: 12px; color: var(--text-faint); padding: 2px 0 6px; }
+  /* 角色分组头（反馈 U-1）：徽章 + 职业 + 小计 */
+  .char-head {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 0 8px; border-bottom: 1px solid var(--theme-line); margin-bottom: 4px;
+  }
+  .char-emblem {
+    flex: 0 0 30px; width: 30px; height: 30px; border-radius: 4px; overflow: hidden;
+    background: var(--theme-bg);
+  }
+  .char-emblem img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .char-name { font-size: 16px; font-weight: 700; color: var(--theme); }
+  .char-sub { margin-left: auto; font-size: 11px; color: var(--text-dim); }
+
+  .summary {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    background: var(--theme-bg); border: 1px solid var(--theme-line);
+    border-radius: 8px; padding: 10px 14px;
+  }
+  .summary .s-text { font-size: 13px; color: var(--text); }
+  .summary .s-text b { color: var(--theme); font-size: 16px; font-variant-numeric: tabular-nums; }
+  .summary .s-refresh { font-size: 12px; color: var(--text-dim); font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+<div class="card">
+
+  <div class="rarity-bar"></div>
+
+  <div class="banner banner-id">
+    {% if banner_emblem_src is defined and banner_emblem_src %}
+      <img class="banner-bg" src="{{ banner_emblem_src }}" alt="">
+    {% else %}
+      <div class="banner-bg banner-placeholder"></div>
+    {% endif %}
+    <div class="banner-overlay"></div>
+    <div class="banner-content">
+      {% set meta = player_meta if player_meta is defined else {} %}
+      {# 玩家名片（统一规格）：方图 48 + 守护者名 16px + 等级/光等/上次在线 11px，
+         高 64px、宽随内容自适应，不加边框 #}
+      <div class="bid">
+        {% if banner_emblem_src is defined and banner_emblem_src %}
+          <span class="bid-avatar"><img src="{{ banner_emblem_src }}" alt=""></span>
+        {% endif %}
+        <div class="bid-text">
+          <div class="bid-name">{{ title }}</div>
+          {% if meta %}
+            <div class="bid-meta bid-meta-rank">守护者等级： {% if meta.get('rank') and meta.get('rank') != '0' %}{{ meta['rank'] }}级{% else %}—{% endif %}</div>
+            {% if meta.get('last_played') %}<div class="bid-meta bid-meta-time">上次在线： {{ meta['last_played'] }}</div>{% endif %}
+          {% elif subtitle %}
+            <div class="bid-meta">{{ subtitle }}</div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  {% if subtitle is defined and subtitle and meta %}<div class="banner-sub">{{ subtitle }}</div>{% endif %}
+
+  {# chips 放不进 474×96 的玩家名片，移到名片下方一行（与卡片内边距对齐） #}
+  {% if chips %}
+  <div class="banner-chips">
+    {% for chip in chips %}<span class="chip{% if loop.first %} chip-rarity{% endif %}">{{ chip }}</span>{% endfor %}
+  </div>
+  {% endif %}
+
+  {# ---------- 按角色（职业）分组：反馈 U-1，列出 3 职业各自的获得 ---------- #}
+  {% for sec in sections %}
+  <div class="section{% if loop.first %} section-first{% endif %}" style="{% if loop.first %}padding-top:16px;{% endif %}">
+    <div class="char-head">
+      <span class="char-emblem">{% if sec.emblem_src %}<img src="{{ sec.emblem_src }}" alt="">{% endif %}</span>
+      <span class="char-name">{{ sec.class_label }}{% if sec.light %} · 光等 {{ sec.light }}{% endif %}</span>
+      <span class="char-sub">突袭 {{ sec.raid_count }} · 地牢 {{ sec.dungeon_count }} · 通关 {{ sec.clears }} 次</span>
+    </div>
+    {% if sec.raids %}
+      <div class="runs">
+        {% for r in sec.raids %}
+          <div class="run">
+            <div class="run-cover">
+              {% if r.cover_src %}<img src="{{ r.cover_src }}" alt="">{% endif %}
+            </div>
+            <div class="run-body">
+              <div class="run-name">
+                <span>{{ r.name }}</span>
+                {% if r.difficulty %}<span class="diff">{{ r.difficulty }}</span>{% endif %}
+              </div>
+              <div class="run-sub">本周通关 {{ r.count }} 次</div>
+            </div>
+            <span class="run-done"><span class="tick">✓</span>{{ r.count }}</span>
+          </div>
+        {% endfor %}
+      </div>
+    {% endif %}
+    {% if sec.dungeons %}
+      <div class="runs">
+        {% for d in sec.dungeons %}
+          <div class="run">
+            <div class="run-cover">
+              {% if d.cover_src %}<img src="{{ d.cover_src }}" alt="">{% endif %}
+            </div>
+            <div class="run-body">
+              <div class="run-name">
+                <span>{{ d.name }}</span>
+                {% if d.difficulty %}<span class="diff">{{ d.difficulty }}</span>{% endif %}
+              </div>
+              <div class="run-sub">本周通关 {{ d.count }} 次</div>
+            </div>
+            <span class="run-done"><span class="tick">✓</span>{{ d.count }}</span>
+          </div>
+        {% endfor %}
+      </div>
+    {% endif %}
+    {% if not sec.raids and not sec.dungeons %}
+      <div class="empty">该职业本周还没有通关记录</div>
+    {% endif %}
+  </div>
+  {% endfor %}
+
+  <div class="section">
+    <div class="summary">
+      <span class="s-text">本周完成 <b>{{ raid_count }}</b> 个突袭 / <b>{{ dungeon_count }}</b> 个地牢</span>
+      <span class="s-refresh">{{ refresh_text }}</span>
+    </div>
+  </div>
+
+  <div class="footer">
+    <span>{{ footer_left }}</span>
+    <span>{{ footer_right }}</span>
+  </div>
+
+</div>
+</body>
+</html>

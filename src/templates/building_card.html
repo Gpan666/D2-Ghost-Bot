@@ -1,0 +1,163 @@
+{#
+  建档图片卡片（GuardianProfile · 首次查询 / 绑定后 / COLD·EXPIRED 重建）
+
+  变量（组装方 core/guardian_card.py 的 building_card_data）：
+    title        场景标题（查询：「首次查询 · 正在建档」；绑定：「绑定成功 · 正在建立档案」）
+    subtitle     游戏 ID（被查询玩家 / 绑定表 display_name）
+    chips        [「约 N 分钟」, 「首次建档」/「档案重建」/「绑定后建档」]
+    eta_text     具体分钟数文案，如「约 6 分钟」（**实测 P95 取整，不许写占位符**）
+    items        建档内容清单（纯文案，不假装单步进度：真实进度不落库，编不得）
+    guide        引导行完整文案（无指令原文时的兜底："…请重新发送一次查询指令…"）
+    command_text 用户**实际发的指令原文**（如 "/生涯 玩家#1234"）；为空则整行用 guide
+    note         说明块（不占查询 / **请重新发送查询指令**才能看到完整数据）
+    footer_left / footer_right / screenshot_src
+
+  ⚠️ 2026-10-14 第二次修订：原来这里还有一个 `.lead` 主提示语块（「第一次查询需要先为…，
+     稍等后会给出数据 —— 数据就是这位被查询玩家的。」）。用户要求**整句删除（连同对应的
+     HTML 块），不是改写** ⇒ 该块连同它的 CSS 已整体移除，`lead` 变量不再存在。
+  ⚠️ 2026-10-14 第三次修订：预计耗时块里原有一行小字（`eta_hint`，内容为
+     「按真实账号实测耗时（P95 ≈ 292s）取整，通常更快」），用户要求**整行删除** ⇒
+     该 `<div class="big-number-label">` 块与 `eta_hint` 变量一并移除；「约 N 分钟」保留。
+
+  为什么不做「进度条」：
+    分阶段构建的状态没有持久化到任何可读的地方（`player_data` 是每步跑完才写），
+    卡片若画进度条就只能靠猜 —— 宁可给一句诚实的「约 N 分钟」。
+#}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<style>{{ base_css|safe }}</style>
+<style>
+  :root {
+    --theme: #5aa9f0;
+    --theme-bg: rgba(90, 169, 240, 0.14);
+    --theme-line: rgba(90, 169, 240, 0.40);
+    --rarity-color: #5aa9f0;
+    --banner-ph-1: #16304d;
+    --banner-ph-2: #000000;
+  }
+
+  .eta-block {
+    background: var(--grad-panel);
+    border: 1px solid var(--line);
+    border-left: 3px solid var(--theme);
+    border-radius: 8px;
+    padding: 14px 16px;
+    box-shadow: var(--hi-edge);
+  }
+  .eta-block .big-number { color: var(--theme); }
+
+  .todo {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    font-size: 13px;
+    color: var(--text);
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 9px 12px;
+    min-width: 0;
+  }
+  .todo .dot {
+    flex: 0 0 6px;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--theme);
+  }
+
+  .note {
+    font-size: 13px;
+    line-height: 1.6;
+    color: var(--text-dim);
+    background: var(--surface-1);
+    border: 1px dashed var(--line);
+    border-radius: 8px;
+    padding: 12px 14px;
+  }
+
+  /* 引导行：回显用户实际发的指令原文（如「/生涯 玩家#1234」） */
+  .guide {
+    font-size: 14px;
+    line-height: 1.6;
+    color: var(--text);
+    background: var(--theme-bg);
+    border: 1px solid var(--theme-line);
+    border-left: 3px solid var(--theme);
+    border-radius: 8px;
+    padding: 12px 14px;
+  }
+  .guide .cmd {
+    color: var(--theme);
+    font-weight: 600;
+    word-break: break-all;
+  }
+</style>
+</head>
+<body>
+<div class="card">
+
+  <div class="rarity-bar"></div>
+
+  <div class="banner">
+    {% if screenshot_src %}
+      <img class="banner-bg" src="{{ screenshot_src }}" alt="">
+    {% else %}
+      <div class="banner-bg banner-placeholder"></div>
+    {% endif %}
+    <div class="banner-overlay"></div>
+    <div class="banner-content">
+      <h1 class="title">{{ title }}</h1>
+      {% if subtitle %}<p class="subtitle">{{ subtitle }}</p>{% endif %}
+      {% if chips %}
+        <div class="chips">
+          {% for chip in chips %}<span class="chip{% if loop.first %} chip-rarity{% endif %}">{{ chip }}</span>{% endfor %}
+        </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="section" style="padding-top:18px">
+    <div class="section-title">预计耗时</div>
+    <div class="eta-block">
+      <div class="big-number">{{ eta_text }}</div>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-title">建档内容</div>
+    <div class="grid-2">
+      {% for it in items %}
+        <div class="todo"><span class="dot"></span><span>{{ it }}</span></div>
+      {% endfor %}
+    </div>
+  </div>
+
+  {# 下一步：回显用户实际发的指令原文（2026-10-14 第七/八次修订）。
+     ⚠️ 不写「稍后自动发送 / 自动补发」—— 主动消息能力已下线，写了就是骗人。 #}
+  <div class="section">
+    <div class="section-title">下一步</div>
+    <div class="guide">
+      {%- if command_text -%}
+        档案建立完成后，请重新发送一次<span class="cmd">「{{ command_text }}」</span>即可查看数据
+      {%- else -%}
+        {{ guide }}
+      {%- endif -%}
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-title">说明</div>
+    <div class="note">{{ note }}</div>
+  </div>
+
+  <div class="footer">
+    <span>{{ footer_left }}</span>
+    <span>{{ footer_right }}</span>
+  </div>
+
+</div>
+</body>
+</html>

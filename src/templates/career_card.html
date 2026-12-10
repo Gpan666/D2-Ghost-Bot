@@ -1,0 +1,252 @@
+{#
+  生涯总览卡片（/生涯）—— 两区块布局（2026-09-23 二次重做，按用户参考图）
+
+  变量（组装方 core/player_stats.build_career_card_data）：
+    banner_emblem_src / player_meta / chips / title / footer_*：外壳（与 /raid 同款名片）
+    seasons: [{name, number, poster_src, poster_is_badge, season_days, start_date,
+               plays, play_hours, daily, idle}]
+    classes: [{name, banner_src, icon_src, hours, idle, modes:[{name, hours, icon_src}]}]
+
+  布局：
+    区块一 赛季历程 —— **两列小格**：[海报 180×70] [赛季名 / [N天] 开始日期 / 场次]
+                      [游玩时长 / 日均时长 / 挂机时长]
+    区块二 职业块 —— 三职业：左 = **缩小的徽章名片**（纯底图无文字），
+      职业名（按职业配色）+ 游玩/挂机时长在名片**下方外部**；右 = 五模式时长 chips。
+      ⚠️ 不显示当前装备（用户 2026-09-23 明确移除）。
+
+  ⚠️ 「赛季等级 Lv.XX」不在卡上：Bungie 已不暴露赛季等级（Profile progressions
+     里没有任何 seasonHash，见 player_stats._season_rows 注释）。该位用
+     「N 场」—— 参考图上的 [N天] 是**赛季总天数**（SeasonDefinition.start/end 可算）。
+#}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<style>{{ base_css|safe }}</style>
+<style>
+  :root {
+    --theme: #ceae33;
+    --theme-bg: rgba(206, 174, 51, 0.14);
+    --theme-line: rgba(206, 174, 51, 0.40);
+    --rarity-color: #ceae33;
+    --banner-ph-1: #453713;
+    --banner-ph-2: #000000;
+  }
+
+  /* ---------- 区块一：赛季历程（四列海报墙，2026-09-23 用户定稿） ---------- */
+  .season-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .sr-cell { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+  /* 海报：铺满格子宽度、等比例 cover，**无边框、无圆角**（用户明确要求） */
+  .sr-poster {
+    position: relative;    /* 给右下角的「赛季持续天数」标签定位 */
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    overflow: hidden;
+    background: #0d1017;   /* 有图时也垫深色：图自带透明边不会透出渐变底 */
+  }
+  /* 缺海报的格子：纯色深背景兜底 —— 不造假图、不留空白 */
+  .sr-poster.no-art { background: #151a23; }
+  .sr-poster img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  /* 赛季持续天数：海报右下角的小标签，**只写「xxx天」**（用户 2026-09-24 要求）。
+     深色半透明底压在图上也读得清；占位 end（尚未结束的赛季，season_days=0）不渲染。 */
+  .sr-days {
+    position: absolute; right: 6px; bottom: 6px;
+    padding: 1px 6px; border-radius: 4px;
+    background: rgba(9, 12, 16, 0.78);
+    color: #e8edf4;
+    font-size: 10px; font-weight: 700; line-height: 1.5;
+    font-variant-numeric: tabular-nums;
+  }
+  .sr-name {
+    font-size: 13px; font-weight: 700; color: #fff;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .sr-lv { font-size: 11px; color: var(--text-dim); font-variant-numeric: tabular-nums; }
+  .sr-lv .lv { color: var(--theme); font-weight: 700; }
+  .sr-lv b { color: var(--theme); font-size: 13px; font-weight: 700; }
+  .sr-sub { font-size: 10px; color: var(--text-faint); font-variant-numeric: tabular-nums; }
+  /* 没玩过的赛季（0 场）：整格压灰 —— 海报去色压暗、文字降调，一眼区分 */
+  .sr-cell.is-empty .sr-poster img { filter: grayscale(1) brightness(0.5); }
+  .sr-cell.is-empty .sr-poster.no-art { background: #10141b; }
+  .sr-cell.is-empty .sr-name { color: var(--text-faint); }
+  .sr-cell.is-empty .sr-days { color: var(--text-faint); }
+  .sr-cell.is-empty .sr-lv .lv,
+  .sr-cell.is-empty .sr-lv b { color: var(--text-faint); }
+
+  /* ---------- 区块二：职业块（Z2 批 2026-09-23 按参考图重做：
+     左 = 缩小的徽章名片，职业名 + 游玩/挂机时长在名片**下方外部**；
+     右 = 五模式时长 chips。不做全宽长条。 ---------- */
+  .cls {
+    display: flex;
+    align-items: stretch;
+    gap: 12px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--panel);
+    padding: 10px;
+    margin-bottom: 10px;
+  }
+  .cls:last-child { margin-bottom: 0; }
+  /* 左：缩小名片（纯徽章横幅底图，无文字）。Z3 批：**等比例完整展示**——
+     img 走 width:100%/height:auto，容器随图自然比例收缩（secondaryIcon ≈ 4.87:1），
+     禁止 cover 裁切。 */
+  .cls-side { flex: 0 0 236px; min-width: 0; display: flex; flex-direction: column; }
+  .cls-banner {
+    position: relative;
+    border-radius: 8px;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    background: var(--panel-2);
+    font-size: 0;  /* 消除行内 img 基线缝 */
+  }
+  .cls-banner img.cls-bg {
+    display: block; width: 100%; height: auto; object-fit: unset;
+  }
+  .cls-banner .cls-shade {
+    position: absolute; inset: 0;
+    background: linear-gradient(180deg, rgba(10, 13, 18, 0.05) 40%, rgba(10, 13, 18, 0.35) 100%);
+  }
+  /* 名片下方（外部）：职业名 + 游玩/挂机时长一行 */
+  .cls-meta {
+    display: flex; align-items: baseline; gap: 12px;
+    padding: 8px 2px 0; white-space: nowrap;
+  }  .cls-name { font-size: 15px; font-weight: 700; text-shadow: none; }
+  .cls-name.warlock { color: #d9a83c; }
+  .cls-name.hunter { color: #63a1c8; }
+  .cls-name.titan { color: #c9574e; }
+  .cls-stat { font-size: 10px; color: var(--text-dim); font-variant-numeric: tabular-nums; }
+  .cls-stat b { font-size: 12px; font-weight: 700; color: #fff; margin-left: 4px; }
+  /* 右：五模式时长 chips（补齐行高，垂直居中） */
+  .cls-modes {
+    flex: 1 1 auto; min-width: 0;
+    display: grid; grid-template-columns: repeat(2, 1fr);
+    gap: 6px 8px; align-content: space-evenly;
+  }
+  .mchip {
+    display: flex; align-items: center; gap: 8px;
+    border: 1px solid var(--line); border-radius: 6px;
+    background: var(--panel-2);
+    padding: 7px 10px; min-width: 0;
+  }
+  .mchip img { width: 18px; height: 18px; flex: none; }
+  .mchip .m-body { min-width: 0; display: flex; align-items: baseline; gap: 6px; }
+  .mchip .m-name { font-size: 11px; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mchip .m-hours { margin-left: auto; font-size: 14px; font-weight: 700; color: var(--theme); font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+<div class="card">
+
+  <div class="rarity-bar"></div>
+
+  {# ---------- banner：玩家名片 ---------- #}
+  <div class="banner banner-id">
+    {% if banner_emblem_src is defined and banner_emblem_src %}
+      <img class="banner-bg" src="{{ banner_emblem_src }}" alt="">
+    {% else %}
+      <div class="banner-bg banner-placeholder"></div>
+    {% endif %}
+    <div class="banner-overlay"></div>
+    <div class="banner-content">
+      {% set meta = player_meta if player_meta is defined else {} %}
+      {# 玩家名片（统一规格）：方图 48 + 守护者名 16px + 等级/光等/上次在线 11px，
+         高 64px、宽随内容自适应，不加边框 #}
+      <div class="bid">
+        {% if banner_emblem_src is defined and banner_emblem_src %}
+          <span class="bid-avatar"><img src="{{ banner_emblem_src }}" alt=""></span>
+        {% endif %}
+        <div class="bid-text">
+          <div class="bid-name">{{ title }}</div>
+          {% if meta %}
+            <div class="bid-meta bid-meta-rank">守护者等级： {% if meta.get('rank') and meta.get('rank') != '0' %}{{ meta['rank'] }}级{% else %}—{% endif %}</div>
+            {% if meta.get('last_played') %}<div class="bid-meta bid-meta-time">上次在线： {{ meta['last_played'] }}</div>{% endif %}
+          {% elif subtitle %}
+            <div class="bid-meta">{{ subtitle }}</div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  {% if subtitle is defined and subtitle and meta %}<div class="banner-sub">{{ subtitle }}</div>{% endif %}
+
+  {# chips 放不进 474×96 的玩家名片，移到名片下方一行（与卡片内边距对齐） #}
+  {% if chips %}
+  <div class="banner-chips">
+    {% for chip in chips %}<span class="chip{% if loop.first %} chip-rarity{% endif %}">{{ chip }}</span>{% endfor %}
+  </div>
+  {% endif %}
+
+  {# ---------- 区块一：赛季历程（四列海报墙 · 旧 → 新） ---------- #}
+  {% if seasons %}
+  <div class="section" style="padding-top:16px">
+    <div class="section-title">赛季历程 · {{ seasons | length }} 个赛季</div>
+    <div class="season-grid">
+      {% for s in seasons %}
+        <div class="sr-cell{% if not s.plays %} is-empty{% endif %}">
+          {# 海报 = 本地压缩件（data/images/season_posters/<赛季名>.jpg，720px），
+             运行时零网络请求；没有海报文件的赛季走 .no-art 深色兜底格，
+             格子照样在、不留空白，也绝不拿徽标/占位图凑数。
+             没玩过的赛季（0 场）整格压灰。 #}
+          <div class="sr-poster{% if not s.poster_src %} no-art{% endif %}">
+            {% if s.poster_src %}<img src="{{ s.poster_src }}" alt="">{% endif %}
+            {# 赛季持续天数：Bungie 的 start/end 相减；当前未结束的赛季（远期占位 end）
+               数据侧已置 0 ⇒ 不渲染，不给假天数。 #}
+            {% if s.season_days %}<span class="sr-days">{{ s.season_days }}天</span>{% endif %}
+          </div>
+          <div class="sr-name">{{ s.name }}</div>
+          <div class="sr-lv">
+            {% if s.level %}<span class="lv">Lv.{{ s.level }}</span> · {% endif %}<b>{{ s.play_hours }}</b>h
+          </div>
+          <div class="sr-sub">日均 {{ s.daily }} · 挂机 {{ s.idle }}</div>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+  {# ---------- 区块二：职业块（缩小名片在左 + 名下时长，模式 chips 在右） ---------- #}
+  {% if classes %}
+  <div class="section">
+    <div class="section-title">职业明细 · {{ classes | length }} 个职业</div>
+    {% for c in classes %}
+      {# 职业名配色：术士金 / 猎人蓝 / 泰坦红 #}
+      {% set cls_tone = {'术士': 'warlock', '猎人': 'hunter', '泰坦': 'titan'}.get(c.name, '') %}
+      <div class="cls">
+        <div class="cls-side">
+          <div class="cls-banner">
+            {% if c.banner_src %}
+              <img class="cls-bg" src="{{ c.banner_src }}" alt="">
+              <div class="cls-shade"></div>
+            {% endif %}
+          </div>
+          <div class="cls-meta">
+            <span class="cls-name {{ cls_tone }}">{{ c.name }}</span>
+            <span class="cls-stat">游玩时长<b>{{ c.hours }}</b></span>
+            <span class="cls-stat">挂机时长<b>{{ c.idle }}</b></span>
+          </div>
+        </div>
+        <div class="cls-modes">
+          {% for m in c.modes %}
+            <span class="mchip">
+              {% if m.icon_src %}<img src="{{ m.icon_src }}" alt="">{% endif %}
+              <span class="m-body">
+                <span class="m-name">{{ m.name }}</span>
+                <span class="m-hours">{{ m.hours }}</span>
+              </span>
+            </span>
+          {% endfor %}
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <div class="footer">
+    <span>{{ footer_left }}</span>
+    <span>{{ footer_right }}</span>
+  </div>
+
+</div>
+</body>
+</html>

@@ -1,0 +1,220 @@
+{#
+  地牢卡片（/地牢）—— 与 raid_card.html 完全同构，只差主题色与文案。
+  数据契约见 raid_card.html 头部注释与 core/activity_catalog.py。
+#}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<style>{{ base_css|safe }}</style>
+<style>
+  :root {
+    --theme: #2ec4b6;
+    --theme-bg: rgba(46, 196, 182, 0.14);
+    --theme-line: rgba(46, 196, 182, 0.40);
+    --rarity-color: #2ec4b6;
+    --banner-ph-1: #143c38;
+    --banner-ph-2: #000000;
+  }
+
+  /* ---------- 难度标签色已随行名内联，本卡只补特殊完成标签色 ---------- */
+  .tag-dayone   { color: #b06bcf; border-color: rgba(176, 107, 207, 0.5); background: rgba(176, 107, 207, 0.14); }
+  .tag-duo      { color: #d98b3a; border-color: rgba(217, 139, 58, 0.5);  background: rgba(217, 139, 58, 0.14); }
+  .tag-duoflaw  { color: #4fc08d; border-color: rgba(79, 192, 141, 0.5);  background: rgba(79, 192, 141, 0.14); }
+  .dungeon-main .chips { gap: 4px; flex-wrap: wrap; }
+
+  /* ---------- 列表区块：与 /raid 完全同步（见 raid_card.html 说明）----------
+     单独一层灰底把「地牢列表」从纯黑卡片里托出来，上下分隔线 + 顶部 inset 高光。 */
+  .dungeon-list {
+    margin-top: 16px; /* 与上方 chips 行拉开一段纯黑空隙（与 /raid 同步） */
+    background: linear-gradient(180deg, #171d25 0%, #10151b 100%);
+    border-radius: 10px; /* 灰底圆角（与 /raid 同步） */
+    border-top: 1px solid rgba(255, 255, 255, 0.09);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  }
+  .dungeon-list .section-title {
+    color: #b8c4d2;
+    background: none; /* 清掉底座的微光渐变，避免标题带与行区出现色差（与 /raid 同步） */
+    border-bottom-color: rgba(255, 255, 255, 0.14);
+  }
+
+  /* ---------- 地牢条目（行数可达 20+）----------
+     字号 / 列标题 / 色条 / 对比度统一在 base_card.css 第十六节，与突袭卡共用。
+     2026-09-26 可读性调整：与 /raid 完全同步（行距 14px、gap 16px、缩略图 64px、斑马纹、不压暗）。 */
+  /* 与 /raid 完全同步的三层颜色：地图黑 / 列表灰面板 / **副本圆角色块**
+     每个副本一张独立小卡，统一同一种灰（比列表面板再亮一档），
+     行间留 8px 缝隙不连成一片，8px 圆角 + inset 顶高光。 */
+  .dungeon {
+    display: flex;
+    align-items: center;
+    /* 12px：与 /raid 同步（缩略图加宽到 112 后给副本名列补回 8px） */
+    gap: 12px;
+    padding: 12px 14px;
+    margin-bottom: 8px;
+    border-radius: 8px;
+    background: linear-gradient(180deg, #222b35 0%, #1a212a 100%);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  }
+  .dungeon:last-child { margin-bottom: 0; }
+  /* ⚠️ 未解锁行不再压暗（与 /raid 一致） */
+  .dungeon.unplayed { opacity: 1; }
+
+  /* ★ 与 /raid 完全同步：pgcrImage 恒为 1280×720（16:9），
+     旧 64×64 方框 + cover 只露出中间 56%，改成 16:9 的 112×63 + contain 完整显示。 */
+  .dungeon-thumb {
+    width: 112px; height: 63px;
+    flex: 0 0 112px;
+    border-radius: 8px;
+    object-fit: contain;
+    background: #10141b;
+    display: flex; align-items: center; justify-content: center;
+    color: var(--theme); font-size: 22px; font-weight: 700;
+    overflow: hidden;
+  }
+  .dungeon-main { flex: 1 1 auto; min-width: 0; }
+  /* ---------- 行名 = 副本名 + 独立难度徽章（2026-10-15 第十五次修订，与 /raid 同步）
+     ⚠️ 别退回「name 整串 + ellipsis」：难度会被省略号吃掉（用户报障）。
+     副本名可省略号收缩，难度徽章 flex:0 0 auto ⇒ 永远完整显示。
+     标准 = 冷灰，大师 = 金色。宽度约束见 raid_card.html 同段注释
+     （数据列 452px 不能再收，所以行名压到 14px、徽章 10px/padding 5px）。 */
+  .dungeon-name {
+    display: flex; align-items: center; gap: 4px;
+    font-size: 14px; font-weight: 700; margin: 0 0 6px; min-width: 0;
+  }
+  .dungeon-name .rn-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .diff-badge {
+    flex: 0 0 auto;
+    font-size: 10px; font-weight: 700;
+    padding: 1px 5px; border-radius: 4px; line-height: 1.6;
+  }
+  .diff-standard { color: #9fb0c2; background: rgba(159, 176, 194, 0.14); border: 1px solid rgba(159, 176, 194, 0.40); }
+  .diff-master   { color: #d9a441; background: rgba(217, 164, 65, 0.16);  border: 1px solid rgba(217, 164, 65, 0.45); }
+
+  /* .dungeon-stats / .stat-col 系列已**上移**到 base_card.css 第十六节 */
+
+  /* ---------- 汇总格子 ---------- */
+  .sum-cell { text-align: center; }
+  .sum-cell .stripe { width: 100%; background: var(--theme); }
+  .sum-cell .label { font-size: 10px; letter-spacing: 1px; color: var(--text-faint); }
+  .sum-cell .value { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+<div class="card">
+
+  <div class="rarity-bar"></div>
+
+  {# ---------- banner：玩家名片（徽章 secondaryIcon 铺底 + 左侧渐变遮罩） ---------- #}
+  <div class="banner banner-id">
+    {% if banner_emblem_src is defined and banner_emblem_src %}
+      <img class="banner-bg" src="{{ banner_emblem_src }}" alt="">
+    {% else %}
+      <div class="banner-bg banner-placeholder"></div>
+    {% endif %}
+    <div class="banner-overlay"></div>
+    <div class="banner-content">
+      {% set meta = player_meta if player_meta is defined else {} %}
+      {# 玩家名片（统一规格）：方图 48 + 守护者名 16px + 等级/光等/上次在线 11px，
+         高 64px、宽随内容自适应，不加边框 #}
+      <div class="bid">
+        {% if banner_emblem_src is defined and banner_emblem_src %}
+          <span class="bid-avatar"><img src="{{ banner_emblem_src }}" alt=""></span>
+        {% endif %}
+        <div class="bid-text">
+          <div class="bid-name">{{ title }}</div>
+          {% if meta %}
+            <div class="bid-meta bid-meta-rank">守护者等级： {% if meta.get('rank') and meta.get('rank') != '0' %}{{ meta['rank'] }}级{% else %}—{% endif %}</div>
+            {% if meta.get('last_played') %}<div class="bid-meta bid-meta-time">上次在线： {{ meta['last_played'] }}</div>{% endif %}
+          {% elif subtitle %}<div class="bid-meta">{{ subtitle }}</div>{% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  {% if subtitle is defined and subtitle and meta %}<div class="banner-sub">{{ subtitle }}</div>{% endif %}
+
+  {# chips 放不进 474×96 的玩家名片，移到名片下方一行（与卡片内边距对齐） #}
+  {% if chips %}
+  <div class="banner-chips">
+    {% for chip in chips %}<span class="chip{% if loop.first %} chip-rarity{% endif %}">{{ chip }}</span>{% endfor %}
+  </div>
+  {% endif %}
+
+  {# ---------- 地牢列表（全副本 × 全难度，没玩过的行也在） ---------- #}
+  {% if rows %}
+  <div class="section dungeon-list" style="padding-top:14px">
+    <div class="section-title">{{ section_title }}</div>
+    {% for dungeon in rows %}
+      <div class="dungeon{% if not dungeon.played %} unplayed{% endif %}">
+        {% if dungeon.cover_src %}
+          <img class="dungeon-thumb" src="{{ dungeon.cover_src }}" alt="">
+        {% else %}
+          <div class="dungeon-thumb">{{ dungeon.name[:1] }}</div>
+        {% endif %}
+        <div class="dungeon-main">
+          {# 行名拆两段渲染（第十五次修订，与 /raid 同步）：副本名 + 独立难度徽章 #}
+          {% set _dn_base = dungeon.name_base if dungeon.name_base is defined and dungeon.name_base else dungeon.name %}
+          {% set _dn_diff = dungeon.difficulty if dungeon.difficulty is defined else '' %}
+          {% set _dn_tier = dungeon.difficulty_tier if dungeon.difficulty_tier is defined else '' %}
+          <div class="dungeon-name">
+            <span class="rn-text">{{ _dn_base }}</span>
+            {% if _dn_diff %}<span class="diff-badge {% if _dn_tier == '大师' %}diff-master{% else %}diff-standard{% endif %}">{{ _dn_diff }}</span>{% endif %}
+          </div>
+          {% if dungeon.tags %}
+            <div class="chips">
+              {% for tag in dungeon.tags %}
+                <span class="tag tag-{{ tag.kind }}"><span class="tag-ico">{{ tag.ico }}</span>{{ tag.text }}</span>
+              {% endfor %}
+            </div>
+          {% endif %}
+        </div>
+        <div class="dungeon-stats">
+          <div class="grid-4">
+            {% for stat in dungeon.stats %}
+              <div class="stat-col">
+                {# 四列色条固定语义（与突袭卡一致）：蓝=完成 / 紫=担任导师 /
+                   青=全程最短 / 橙=最近一次。
+                   ⚠️ 「担任导师」列口径（2026-10-14 六次修订 · 用户新规格）：
+                   有官方值的族 ⇒ 官方族级总数（= 该副本两个难度之和）按**自算下界比例**
+                   拆到两难度，两行之和恒等于官方值；无官方值的族 ⇒ 退回纯自算下界。
+                   **没有可验证记录的行显示 0**（用户规格：无数据显示 0，不再显示
+                   「—」；判定层不变，无证据的 0 靠脚注「另 N 项无法判定」区分）。
+                   ⇒ 旧的「官方族级 N」行标签**已删除**（数字已经在列里，再挂一遍是重复）。 #}
+                <div class="stripe" style="background:{% if loop.index0 == 0 %}#5aa9f0{% elif loop.index0 == 1 %}#a17fd6{% elif loop.index0 == 2 %}#2ec4b6{% else %}#d98b3a{% endif %}"></div>
+                <div class="faint">{{ stat.label }}</div>
+                <div class="value{% if stat.value == '—' %} value-empty{% endif %}">{{ stat.value }}</div>
+              </div>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  {# ---------- 生涯汇总 ---------- #}
+  {% if summary %}
+  <div class="section">
+    <div class="section-title">生涯汇总</div>
+    <div class="grid-4">
+      {% for cell in summary %}
+        <div class="sum-cell">
+          <div class="stripe" style="width:100%"></div>
+          <div class="label">{{ cell.label }}</div>
+          <div class="value">{{ cell.value }}</div>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="footer">
+    <span>{{ footer_left }}</span>
+    <span>{{ footer_right }}</span>
+  </div>
+
+</div>
+</body>
+</html>

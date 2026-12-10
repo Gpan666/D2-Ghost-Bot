@@ -1,0 +1,217 @@
+{# 机灵大哥 · 护甲卡片（/护甲，2026-09-24 重写为「游戏内护甲定义」查询）
+   变量（组装方 core/armor_search.build_armor_card_data）：
+     name / rarity / rarity_color / type_label / class_label / keywords
+     icon_src / screenshot_src      file:// 本地图（渲染时不联网，缺失为空串）
+     stats      [{name, value, icon_src}]        六维（官名 + 官方图标）
+     perk       {name, description, icon_src}|None 异域特性
+     set_info   {name, perks:[{label,name,description}]}|None 传说套装效果
+     chips / viewer / elapsed / footer_*
+   主题色：蓝 #5aa9f0（用户指定）
+#}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<style>{{ base_css|safe }}</style>
+<style>
+  :root {
+    --theme: #5aa9f0;
+    --theme-bg: rgba(90, 169, 240, 0.14);
+    --theme-line: rgba(90, 169, 240, 0.40);
+    --rarity-color: {{ rarity_color|default('#8a94a6', true) }};
+    --banner-ph-1: #22303f;
+    --banner-ph-2: #000000;
+  }
+
+  /* ---------- 顶部横幅：护甲截图（与 /武器 同款 280px 视觉）---------- */
+  .banner.ar-banner { height: 280px; }
+  .ar-banner .banner-overlay {
+    background: linear-gradient(
+      to top,
+      rgba(9, 12, 16, 0.94) 0%,
+      rgba(9, 12, 16, 0.72) 38%,
+      rgba(9, 12, 16, 0.28) 72%,
+      rgba(9, 12, 16, 0.10) 100%
+    );
+  }
+  .ar-banner .banner-content { left: var(--pad); right: var(--pad); bottom: 16px; }
+
+  .ar-head { display: flex; align-items: flex-end; gap: 12px; }
+  .ar-icon {
+    width: 68px; height: 68px; flex: 0 0 68px;
+    border-radius: 10px; overflow: hidden;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    background: linear-gradient(135deg, #2c3846, #1d2530);
+    display: flex; align-items: center; justify-content: center;
+    color: #cfe0f5; font-size: 24px; font-weight: 700;
+  }
+  .ar-icon img { display: block; width: 100%; height: 100%; object-fit: contain; }
+  .ar-title { font-size: 26px; font-weight: 800; color: #fff; line-height: 1.2; margin: 0 0 8px; }
+  .ar-chips { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .ar-chip-line { border-color: var(--theme-line); color: var(--theme); background: rgba(9, 12, 16, 0.55); }
+  .ar-chip-rarity {
+    border-color: {{ rarity_color|default('#8a94a6', true) }};
+    color: {{ rarity_color|default('#8a94a6', true) }};
+    background: rgba(9, 12, 16, 0.55);
+  }
+
+  /* ---------- 区块标题 ---------- */
+  .ar-sec-title {
+    font-size: 13px; font-weight: 700; letter-spacing: 2px;
+    color: var(--theme); margin: 0 0 12px;
+    display: flex; align-items: center; gap: 10px;
+  }
+  .ar-sec-title::after {
+    content: ""; flex: 1 1 auto; height: 1px;
+    background: linear-gradient(90deg, var(--theme-line), rgba(90, 169, 240, 0));
+  }
+  .ar-sec-gold { color: #ceae33; }
+  .ar-sec-gold::after { background: linear-gradient(90deg, rgba(206, 174, 51, 0.5), rgba(206, 174, 51, 0)); }
+
+  /* ---------- 六维：3 列 × 2 行，官方图标 + 中文名 + 数值 ---------- */
+  .ar-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .ar-stat {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 12px; border-radius: 8px;
+    border: 1px solid var(--line); background: var(--panel);
+  }
+  .ar-stat img { display: block; width: 32px; height: 32px; object-fit: contain; flex: 0 0 32px; }
+  .ar-stat-no { width: 32px; height: 32px; flex: 0 0 32px; border-radius: 6px; background: var(--panel-2); }
+  .ar-stat-name { font-size: 12px; color: var(--text-dim); }
+  .ar-stat-value { font-size: 18px; font-weight: 700; color: #fff; font-variant-numeric: tabular-nums; }
+
+  /* ---------- 异域特性 ---------- */
+  .ar-perk {
+    display: flex; gap: 12px; padding: 12px 14px; border-radius: 10px;
+    border: 1px solid rgba(206, 174, 51, 0.45);
+    background: linear-gradient(135deg, rgba(206, 174, 51, 0.14), rgba(206, 174, 51, 0.04));
+  }
+  .ar-perk img { display: block; width: 48px; height: 48px; object-fit: contain; flex: 0 0 48px; border-radius: 50%; }
+  .ar-perk-no { width: 48px; height: 48px; flex: 0 0 48px; border-radius: 8px; background: var(--panel-2); }
+  .ar-perk-name { font-size: 15px; font-weight: 700; color: #e8c84a; margin: 0 0 6px; }
+  .ar-perk-desc { font-size: 12px; line-height: 1.6; color: var(--text-dim); overflow-wrap: break-word; }
+
+  /* ---------- 套装效果 ---------- */
+  .ar-set {
+    border: 1px solid var(--theme-line); border-radius: 10px;
+    background: var(--theme-bg); padding: 12px 14px;
+  }
+  .ar-set-name { font-size: 14px; font-weight: 700; color: #fff; margin: 0 0 10px; }
+  .ar-set-row { display: flex; gap: 10px; padding: 8px 0; border-top: 1px dashed rgba(255, 255, 255, 0.10); }
+  .ar-set-row:first-of-type { border-top: none; }
+  .ar-set-badge {
+    flex: 0 0 64px; text-align: center; font-size: 11px; font-weight: 700;
+    color: var(--theme); border: 1px solid var(--theme-line); border-radius: 999px;
+    padding: 3px 0; height: 22px; line-height: 1.3; background: rgba(9, 12, 16, 0.35);
+  }
+  .ar-set-body { flex: 1 1 auto; min-width: 0; }
+  .ar-set-perk { font-size: 13px; font-weight: 700; color: #fff; margin: 0 0 4px; }
+  .ar-set-desc { font-size: 12px; line-height: 1.6; color: var(--text-dim); overflow-wrap: break-word; }
+
+  .ar-muted { font-size: 12px; color: var(--text-faint); }
+</style>
+</head>
+<body>
+<div class="card">
+
+  <div class="rarity-bar"></div>
+
+  {# ---------- 顶部：护甲截图 banner ---------- #}
+  <div class="banner ar-banner">
+    {% if screenshot_src is defined and screenshot_src %}
+      <img class="banner-bg" src="{{ screenshot_src }}" alt="">
+    {% else %}
+      <div class="banner-bg banner-placeholder"></div>
+    {% endif %}
+    <div class="banner-overlay"></div>
+    <div class="banner-content">
+      <div class="ar-head">
+        {% if icon_src is defined and icon_src %}
+          <span class="ar-icon"><img src="{{ icon_src }}" alt=""></span>
+        {% else %}
+          <span class="ar-icon">{{ name[:1] }}</span>
+        {% endif %}
+        <div style="min-width:0">
+          <div class="ar-title">{{ name }}</div>
+          <div class="ar-chips">
+            {% if rarity %}<span class="chip ar-chip-rarity">{{ rarity }}</span>{% endif %}
+            {% if type_label %}<span class="chip ar-chip-line">{{ type_label }}</span>{% endif %}
+            {% if class_label %}<span class="chip ar-chip-line">{{ class_label }}</span>{% endif %}
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  {% if chips %}
+  <div class="banner-chips">
+    {% for chip in chips %}<span class="chip">{{ chip }}</span>{% endfor %}
+  </div>
+  {% endif %}
+
+  {# ---------- 基础属性：护甲六维 ----------
+     ⚠️ 六个全 0 = 这条定义不带基础数值（传说护甲的基础六维随掉落 Roll 走，
+        Manifest 定义侧没有固定值）—— 显示一排 0 会像「坏了」，改为提示文案。 #}
+  {% set ar_has_stats = stats | selectattr('value') | list %}
+  {% if ar_has_stats %}
+  <div class="section">
+    <div class="ar-sec-title">基础属性 · 六维</div>
+    <div class="ar-stats">
+      {% for s in stats %}
+        <div class="ar-stat">
+          {% if s.icon_src %}<img src="{{ s.icon_src }}" alt="">{% else %}<span class="ar-stat-no"></span>{% endif %}
+          <div>
+            <div class="ar-stat-name">{{ s.name }}</div>
+            <div class="ar-stat-value">{{ s.value }}</div>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% else %}
+  <div class="section">
+    <div class="ar-sec-title">基础属性 · 六维</div>
+    <div class="ar-muted">这件护甲的基础六维由掉落 Roll 决定，物品定义里没有固定数值。</div>
+  </div>
+  {% endif %}
+
+  {# ---------- 异域特性 ---------- #}
+  {% if perk is defined and perk %}
+  <div class="section" style="padding-top:0">
+    <div class="ar-sec-title ar-sec-gold">异域特性</div>
+    <div class="ar-perk">
+      {% if perk.icon_src %}<img src="{{ perk.icon_src }}" alt="">{% else %}<span class="ar-perk-no"></span>{% endif %}
+      <div style="min-width:0">
+        <div class="ar-perk-name">{{ perk.name }}</div>
+        <div class="ar-perk-desc">{{ perk.description }}</div>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  {# ---------- 传说套装效果 ---------- #}
+  {% if set_info is defined and set_info %}
+  <div class="section" style="padding-top:0">
+    <div class="ar-sec-title">套装效果 · {{ set_info.name }}</div>
+    <div class="ar-set">
+      {% for row in set_info.perks %}
+        <div class="ar-set-row">
+          <span class="ar-set-badge">{{ row.label }}</span>
+          <div class="ar-set-body">
+            <div class="ar-set-perk">{{ row.name }}</div>
+            <div class="ar-set-desc">{{ row.description }}</div>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="footer">
+    <span>{{ footer_left }}</span>
+    <span>{% if viewer %}查询者 {{ viewer }} · {% endif %}{{ footer_right }}</span>
+  </div>
+
+</div>
+</body>
+</html>

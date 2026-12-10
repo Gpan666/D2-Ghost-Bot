@@ -1,0 +1,170 @@
+{#
+  游玩热力图卡片（/热力图：最近 12 个月，每月一个独立区域，口径 = 游玩时长）
+
+  变量（见 core/weekly_stats.build_heatmap_card_data）：
+    rows:     [{label:"2026-01", count:活跃天数, total_hours:float,
+                days:[{level,hours,count,label}|{level:-2}]}]
+              每月一个区域；days 已按周对齐（周一=0）并补齐成整周，
+              level 0-6 决定色深，level == -2 为空占位格
+    weekdays: ["一".."日"]                      月历表头
+    legend:   [str, str]                        图例两端文字
+
+  布局：banner → 章节标题 → 3 列 × N 行月历块 → 图例。
+  ⚠️ level 到颜色的映射写死在 CSS 里（hm-0 ~ hm-6），插件只负责给 0-6 的分档。
+#}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<style>{{ base_css|safe }}</style>
+<style>
+  :root {
+    --theme: #ff8a50;
+    --theme-bg: rgba(255, 138, 80, 0.14);
+    --theme-line: rgba(255, 138, 80, 0.40);
+    --rarity-color: #ff8a50;
+    --banner-ph-1: #4a2413;
+    --banner-ph-2: #000000;
+  }
+
+  /* 每月一个独立区域：3 列自适应网格 */
+  .hm-months {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px 12px;
+  }
+  .hm-month {
+    background: rgba(255, 255, 255, 0.022);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    border-radius: 6px;
+    padding: 8px 9px 9px;
+  }
+  .hm-month-head {
+    display: flex; align-items: baseline; justify-content: space-between;
+    margin-bottom: 7px; gap: 6px;
+  }
+  .hm-month-name { font-size: 11px; font-weight: 700; color: var(--text); letter-spacing: .02em; }
+  .hm-month-h { font-size: 10px; color: var(--theme); font-variant-numeric: tabular-nums; }
+
+  .hm-week, .hm-days {
+    display: grid;
+    grid-template-columns: repeat(7, 20px);
+    grid-auto-rows: 20px;        /* 显式行高：布局完全确定，杜绝二次解析 */
+    gap: 3px;
+    justify-content: center;     /* 固定列宽后整体居中，不再铺满面板 */
+  }
+  .hm-week { margin-bottom: 3px; }
+  .hm-week span { font-size: 8px; text-align: center; color: var(--text-faint); line-height: 20px; }
+
+  /* 方块：月历格，色深由 level 决定。
+     ★ 2026-09-27 修复「末行方块逃出月历面板」：原来是 width:100% + aspect-ratio:1/1，
+       高度依赖 1fr 列宽的二次解析 —— Chromium 对「auto 行高 × aspect-ratio」这种循环
+       依赖会先用偏小的内容高度定住面板，再回头放大格子 ⇒ 末行被挤到面板边框外。
+       改成显式固定格宽/行高（20px）后尺寸在首趟布局就是确定值，从根上杜绝。 */
+  .hm-cell {
+    width: 20px;
+    height: 20px;
+    box-sizing: border-box;      /* base_card.css 没有全局 border-box，这里必须自己声明 */
+    border-radius: 2px;
+    border: 1px solid rgba(255, 255, 255, 0.05);
+  }
+  .hm-cell.empty { visibility: hidden; }
+  /* 0 档不是纯黑，留一点底色，否则"没玩"和"卡片背景"分不出来。
+     2026-09-27 从 5 档加到 7 档（用户要求更好区分）：暗棕 → 亮橙单调爬升。 */
+  .hm-0 { background: #263041; }
+  .hm-1 { background: #46342b; }
+  .hm-2 { background: #6e422c; }
+  .hm-3 { background: #965029; }
+  .hm-4 { background: #bd6122; }
+  .hm-5 { background: #e0761e; }
+  .hm-6 { background: #ff9a3c; }
+
+  .hm-legend { display: flex; align-items: center; gap: 8px; justify-content: flex-end; margin-top: 14px; font-size: 10px; color: var(--text-faint); }
+  .hm-legend .sw { width: 14px; height: 14px; border-radius: 3px; }
+</style>
+</head>
+<body>
+<div class="card">
+
+  <div class="rarity-bar"></div>
+
+  <div class="banner banner-id">
+    {% if screenshot_src %}
+      <img class="banner-bg" src="{{ screenshot_src }}" alt="">
+    {% else %}
+      <div class="banner-bg banner-placeholder"></div>
+    {% endif %}
+    <div class="banner-overlay"></div>
+    <div class="banner-content">
+      {% set meta = player_meta if player_meta is defined else {} %}
+      {# 玩家名片（统一规格）：方图 + 守护者名 + 等级/上次在线 #}
+      <div class="bid">
+        {% if banner_emblem_src is defined and banner_emblem_src %}
+          <span class="bid-avatar"><img src="{{ banner_emblem_src }}" alt=""></span>
+        {% endif %}
+        <div class="bid-text">
+          <div class="bid-name">{{ title }}</div>
+          <div class="bid-meta bid-meta-rank">守护者等级： {% if meta.get('rank') and meta.get('rank') != '0' %}{{ meta['rank'] }}级{% else %}—{% endif %}</div>
+          {% if meta.get('last_played') %}<div class="bid-meta bid-meta-time">上次在线： {{ meta['last_played'] }}</div>{% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  {% if subtitle is defined and subtitle and meta %}<div class="banner-sub">{{ subtitle }}</div>{% endif %}
+
+  {# chips 放不进玩家名片，移到名片下方一行（与卡片内边距对齐） #}
+  {% if chips %}
+  <div class="banner-chips">
+    {% for chip in chips %}<span class="chip{% if loop.first %} chip-rarity{% endif %}">{{ chip }}</span>{% endfor %}
+  </div>
+  {% endif %}
+
+  {% if rows is defined and rows %}
+  <div class="section" style="padding-top:18px">
+    <div class="section-title">最近 12 个月活跃度 · 每格一天（颜色 = 当日游玩时长）</div>
+    <div class="hm-months">
+      {% for row in rows %}
+        <div class="hm-month">
+          <div class="hm-month-head">
+            <span class="hm-month-name">{{ row.label }}</span>
+            <span class="hm-month-h">{{ row.total_hours }} 小时 · {{ row.count }} 天</span>
+          </div>
+          <div class="hm-week">
+            {% for w in weekdays %}<span>{{ w }}</span>{% endfor %}
+          </div>
+          <div class="hm-days">
+            {% for day in row.days %}
+              {% if day.level is defined and day.level == -2 %}
+                <div class="hm-cell empty"></div>
+              {% else %}
+                <div class="hm-cell hm-{{ day.level }}" title="{{ day.label }} · {{ day.hours }} 小时 · {{ day.count }} 场"></div>
+              {% endif %}
+            {% endfor %}
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+
+    <div class="hm-legend">
+      {% if legend is defined and legend %}<span>{{ legend[0] }}</span>{% endif %}
+      <span class="sw hm-0"></span>
+      <span class="sw hm-1"></span>
+      <span class="sw hm-2"></span>
+      <span class="sw hm-3"></span>
+      <span class="sw hm-4"></span>
+      <span class="sw hm-5"></span>
+      <span class="sw hm-6"></span>
+      {% if legend is defined and legend %}<span>{{ legend[1] }}</span>{% endif %}
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="footer">
+    <span>{{ footer_left }}</span>
+    <span>{{ footer_right }}</span>
+  </div>
+
+</div>
+</body>
+</html>

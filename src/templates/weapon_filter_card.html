@@ -1,0 +1,178 @@
+{#
+  /武器筛选 结果卡片（自然语言关键词组合筛选）
+
+  变量（组装方 plugins/weapon_filter.py）：
+    title / banner_emblem_src / player_meta：顶部居中玩家名片（复用 .banner-id 三行 DOM）
+    query：用户输入的关键词串
+    conditions: [str]   解析结果 chips（类型 手炮 / 特性 雪上加霜 / 未识别 XXX …）
+    hints:      [str]   未识别说明（橙字）
+    weapons:    [{name, tier, type, icon_src, hash, slot, ammo, rpm}]
+    total:      int     命中总数（不受渲染条数限制）
+    truncated:  bool    命中超过 RENDER_LIMIT，只画了一部分
+
+  版式：
+    · 顶部 = **居中 480×112** 守护者名片。用 .wf-banner 修饰类放大居中，
+      **不改 base 的 .banner-id**（9 张玩家卡的左对齐是终态，动了会全军覆没）。
+    · 条件 chips（蓝色 chip-theme）→ 未识别提示。
+    · 结果 = 3 列网格：每格 [图标 56×56] + [名称 14px 加粗] + [稀有度 · 类型 12px 灰]。
+      图标拿不到就留空框（**不做首字兜底**，这是用户明确要求）。
+    · 命中多时卡片会很长 —— 这是允许的，但超过 RENDER_LIMIT 必须写出来。
+#}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<style>{{ base_css|safe }}</style>
+<style>
+  :root {
+    --theme: #5aa9f0;
+    --theme-bg: rgba(90, 169, 240, 0.14);
+    --theme-line: rgba(90, 169, 240, 0.40);
+    --rarity-color: #5aa9f0;
+    --banner-ph-1: #1e3a56;
+    --banner-ph-2: #000000;
+  }
+
+  /* ---------- 顶部：居中守护者名片（480×112，与 /仓库搜索 同一规格） ---------- */
+  .wf-banner {
+    width: 480px;
+    height: 112px;
+    margin: 16px auto 0;      /* 居中（用户要求）；base 的 .banner-id 左对齐不动 */
+  }
+  .wf-banner .banner-content { left: 16px; right: 16px; }
+  .wf-banner .bid { gap: 14px; }
+  .wf-banner .bid-avatar {
+    flex: 0 0 80px;
+    width: 80px;
+    height: 80px;
+    border-radius: 4px;
+  }
+  .wf-banner .bid-name { font-size: 21px; line-height: 1.25; }
+  .wf-banner .bid-meta { font-size: 13px; margin-top: 3px; }
+  .wf-banner .bid-meta-rank::before,
+  .wf-banner .bid-meta-time::before { width: 11px; height: 11px; margin-right: 4px; }
+
+  /* ---------- 结果网格：每行 3 件 ---------- */
+  .wf-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+  }
+  .wf {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-width: 0;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 7px 8px;
+  }
+  .wf-icon {
+    flex: 0 0 56px;
+    width: 56px;
+    height: 56px;
+    border-radius: 4px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    overflow: hidden;
+  }
+  .wf-icon img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .wf-main { min-width: 0; }
+  .wf-name {
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1.25;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .wf-sub { font-size: 12px; color: var(--text-faint); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* ⚠️ 必须带 .wf 前缀：`.wf .wf-sub` 是 (0,2,0)，裸 `.r-exotic` 只有 (0,1,0)，
+     优先级压不过基础灰色（「异域」会永远灰着，且不报任何错）。 */
+  .wf .r-exotic { color: #ceae33; }
+  .wf .r-legend { color: #b06bcf; }
+  .wf .r-rare   { color: #5aa9f0; }
+  .wf .r-common { color: #93a1b3; }
+
+  .hint { font-size: 11px; color: var(--warn); margin-top: 8px; line-height: 1.5; }
+  .note { font-size: 11px; color: var(--warn); margin-top: 12px; }
+</style>
+</head>
+<body>
+<div class="card">
+
+  <div class="rarity-bar"></div>
+
+  <div class="banner banner-id wf-banner">
+    {% if banner_emblem_src is defined and banner_emblem_src %}
+      <img class="banner-bg" src="{{ banner_emblem_src }}" alt="">
+    {% else %}
+      <div class="banner-bg banner-placeholder"></div>
+    {% endif %}
+    <div class="banner-overlay"></div>
+    <div class="banner-content">
+      {% set meta = player_meta if player_meta is defined else {} %}
+      <div class="bid">
+        {% if banner_emblem_src is defined and banner_emblem_src %}
+          <span class="bid-avatar"><img src="{{ banner_emblem_src }}" alt=""></span>
+        {% endif %}
+        <div class="bid-text">
+          <div class="bid-name">{{ title }}</div>
+          {% if meta %}
+            <div class="bid-meta bid-meta-rank">守护者等级： {% if meta.get('rank') and meta.get('rank') != '0' %}{{ meta['rank'] }}级{% else %}—{% endif %}</div>
+            {% if meta.get('last_played') %}<div class="bid-meta bid-meta-time">上次在线： {{ meta['last_played'] }}</div>{% endif %}
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  {% if subtitle is defined and subtitle %}<div class="banner-sub">{{ subtitle }}</div>{% endif %}
+
+  {% if chips %}
+  <div class="banner-chips">
+    {% for chip in chips %}<span class="chip{% if loop.first %} chip-rarity{% endif %}">{{ chip }}</span>{% endfor %}
+  </div>
+  {% endif %}
+
+  {# ---------- 解析出的条件 ---------- #}
+  <div class="section" style="padding-top:18px">
+    <div class="section-title">筛选结果 · {{ total }} 件</div>
+    <div class="chips">
+      {% for cond in conditions %}<span class="chip chip-theme">{{ cond }}</span>{% endfor %}
+    </div>
+    {% for hint in hints %}<div class="hint">{{ hint }}</div>{% endfor %}
+  </div>
+
+  {# ---------- 结果网格 ---------- #}
+  {% if weapons %}
+  <div class="section">
+    <div class="wf-grid">
+      {% for w in weapons %}
+        <div class="wf">
+          <span class="wf-icon">{% if w.icon_src %}<img src="{{ w.icon_src }}" alt="">{% endif %}</span>
+          <div class="wf-main">
+            <div class="wf-name" title="{{ w.name }}">{{ w.name }}</div>
+            <div class="wf-sub {% if w.tier == '异域' %}r-exotic{% elif w.tier == '传说' %}r-legend{% elif w.tier == '稀有' %}r-rare{% else %}r-common{% endif %}">
+              {{ w.tier }}{% if w.type %} · {{ w.type }}{% endif %}
+            </div>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+    {% if truncated %}
+      <div class="note">共命中 {{ total }} 件，上面只画出了前 {{ weapons | length }} 件（按稀有度→类型→名称排序，最靠前的就在图里）。</div>
+    {% endif %}
+  </div>
+  {% endif %}
+
+  <div class="footer">
+    <span>{{ footer_left }}</span>
+    <span>{{ footer_right }}</span>
+  </div>
+
+</div>
+</body>
+</html>

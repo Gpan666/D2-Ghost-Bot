@@ -1,0 +1,30 @@
+# 构建上下文 = 仓库根目录 src/
+# 目的是让镜像尽量小，并确保任何密钥都不会被烤进镜像层。
+
+.git
+.gitignore
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# 关键安全项：即使有人误把 env 文件放到代码目录，也不允许进入镜像
+.env
+.env.*
+!.env.example
+
+# 本地虚拟环境与缓存
+.venv/
+venv/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+
+# 运行期产物（正常在 data/ 和 logs/ 下，不属于代码）
+*.log
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+
+.DS_Store
+Thumbs.db

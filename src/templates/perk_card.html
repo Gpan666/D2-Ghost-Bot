@@ -1,0 +1,142 @@
+{#
+  特性资料卡片（/perk查询）
+
+  变量（组装方 plugins/perk_query.py，示例见 card_samples.perk）：
+    name:      str                 特性名（回转弹药）
+    perk_type: str                 类型（特性 / 强化特征）
+    desc:      str                 官方描述（displayProperties.description）
+    icon_src:  file:// URL 或 ""    特性图（拿不到走首字徽标）
+    weapons:   [{name, type, tier, icon_src}]  拥有该特性的武器
+    total:     int                 命中的武器总数
+    truncated: bool                是否因渲染上限只画了一部分
+    chips / title / subtitle / footer_*：卡片通用外壳
+
+  布局：banner（紫色渐变占位）→ frame-block（特性名 + 类型 + 描述）→ 武器 grid-4。
+  ⚠️ desc 是这张卡的核心信息，绝不能单行截断 —— 用 .frame-desc（允许折行）。
+  ⚠️ 武器数量可达上百把：grid-4 只排版、不省略；上限由插件侧 RENDER_LIMIT 控制，
+     并在卡上用一行小字说明总数（截断必须说出来，不能让用户以为「就这些」）。
+#}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<style>{{ base_css|safe }}</style>
+<style>
+  :root {
+    --theme: #a17fd6;
+    --theme-bg: rgba(161, 127, 214, 0.14);
+    --theme-line: rgba(161, 127, 214, 0.40);
+    --rarity-color: #a17fd6;
+    --banner-ph-1: #3a2b52;
+    --banner-ph-2: #000000;
+  }
+
+  /* ---------- 特性本体（frame-block 的图标位换成真图） ---------- */
+  .frame-icon img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+  .frame-type {
+    display: inline-block;
+    font-size: 11px;
+    line-height: 1;
+    padding: 4px 8px;
+    border-radius: 3px;
+    color: var(--theme);
+    border: 1px solid var(--theme-line);
+    background: var(--theme-bg);
+    margin-bottom: 6px;
+  }
+
+  /* ---------- 武器格子 ---------- */
+  .wp {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 8px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .wp .w-main { min-width: 0; }
+  .wp .w-name { font-size: 12px; font-weight: 700; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .wp .w-sub { font-size: 10px; color: var(--text-faint); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* 稀有度配色（与 /武器筛选 卡保持同一套）
+     ⚠️ 选择器必须带 .wp 前缀：`.wp .w-sub` 是 (0,2,0)，裸 `.r-exotic` 只有 (0,1,0)，
+        优先级压不过基础色 —— 结果就是「异域」两个字永远是灰的且不报错。
+        写成 `.wp .r-exotic` 与 `.wp .w-sub` 同级、但源码在后 → 生效。 */
+  .wp .r-exotic { color: #ceae33; }
+  .wp .r-legend { color: #b06bcf; }
+  .wp .r-rare   { color: #5aa9f0; }
+  .wp .r-common { color: #93a1b3; }
+
+  .note { font-size: 11px; color: var(--warn); margin-top: 10px; }
+</style>
+</head>
+<body>
+<div class="card">
+
+  <div class="rarity-bar"></div>
+
+  <div class="banner">
+    <div class="banner-bg banner-placeholder"></div>
+    <div class="banner-overlay"></div>
+    <div class="banner-content">
+      <h1 class="title">{{ title }}</h1>
+      {% if subtitle %}<p class="subtitle">{{ subtitle }}</p>{% endif %}
+      {% if chips %}
+        <div class="chips">
+          {% for chip in chips %}<span class="chip{% if loop.first %} chip-rarity{% endif %}">{{ chip }}</span>{% endfor %}
+        </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="frame-block">
+    <span class="frame-icon">
+      {% if icon_src %}<img src="{{ icon_src }}" alt="">{% else %}{{ name[:1] }}{% endif %}
+    </span>
+    <div class="frame-main">
+      <div class="frame-name">{{ name }}</div>
+      <div><span class="frame-type">{{ perk_type }}</span></div>
+      <div class="frame-desc">{{ desc }}</div>
+    </div>
+  </div>
+
+  {% if weapons %}
+  <div class="section">
+    <div class="section-title">拥有该特性的武器 · {{ total }}</div>
+    <div class="grid-4">
+      {% for w in weapons %}
+        <div class="wp">
+          {% if w.icon_src %}
+            <span class="avatar avatar-square"><img src="{{ w.icon_src }}" alt=""></span>
+          {% else %}
+            <span class="avatar avatar-square">{{ w.name[:1] }}</span>
+          {% endif %}
+          <div class="w-main">
+            <div class="w-name">{{ w.name }}</div>
+            <div class="w-sub {% if w.tier == '异域' %}r-exotic{% elif w.tier == '传说' %}r-legend{% elif w.tier == '稀有' %}r-rare{% else %}r-common{% endif %}">
+              {{ w.tier }}{% if w.type %} · {{ w.type }}{% endif %}
+            </div>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+    {% if truncated %}
+      <div class="note">共 {{ total }} 把，上面只画出了前 {{ weapons | length }} 把。</div>
+    {% endif %}
+  </div>
+  {% else %}
+  <div class="section">
+    <div class="section-title">拥有该特性的武器</div>
+    <div class="muted" style="font-size:12px">本地数据里没有武器含这条特性（可能是已下架或仅护甲可用）。</div>
+  </div>
+  {% endif %}
+
+  <div class="footer">
+    <span>{{ footer_left }}</span>
+    <span>{{ footer_right }}</span>
+  </div>
+
+</div>
+</body>
+</html>

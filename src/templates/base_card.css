@@ -1,0 +1,747 @@
+/* ==========================================================================
+   机灵大哥 · 卡片共用样式底座 base_card.css
+   --------------------------------------------------------------------------
+   由 core/img_renderer.py 读进来，作为 `base_css` 变量注入每个模板，
+   模板在 head 里用 style 标签内联：`{{ base_css|safe }}`（**必须 |safe**，见下）。
+
+   ⚠️⚠️ 本文件里**绝对不能出现「style 标签的闭合序列」**（哪怕是注释里的说明文字）。
+        原因：HTML 解析内联样式元素时，见到那个闭合序列就直接结束样式块，
+        剩下的 CSS 会被当成**正文文本**渲染出来，
+        表现为「卡片高度暴涨到几千像素、宽度超过 800」且没有任何报错
+        （2026-09-22 实测踩到，排查花了两轮）。
+        所以本文件一律写「style 标签」这种说法，**绝不写字面标签**；
+        link / script 之类的字面标签同理，一律写成不带尖括号的普通词。
+
+   为什么下沉到这里而不是每张卡各写一份：
+     banner / section / grid / chip / tag / bar 这些在 21 张卡里完全同构，
+     复制 21 遍等于 21 处需要同步改的坑。这里只留「通用」，
+     **不通用**的东西一律留给模板自己覆盖。
+
+   ⚠️ 三条硬约束（改这个文件前先读）
+     1. **零外部资源**：不得出现 url(http…)、@import、link 标签，图标只能用
+        首字徽标 / CSS 画的形状 / image_cache 下好的 file:// 本地图。
+     2. **不要用动画/过渡**：截图可能落在动画中间帧，同一份数据出图会不一致。
+     3. **别用 color-mix() / :has() 这类新特性**：容器里的 Chromium 版本不保证支持，
+        渐变叠加一律手写 rgba（历史上踩过 color-mix 静默失效的坑）。
+
+   ⚠️ 注入时为什么必须 `{{ base_css|safe }}`：
+        Jinja 环境开了 autoescape（模板会被注入 Manifest 字段，关掉等于开 XSS 口子），
+        而 CSS 里有大量双引号 —— 不写 |safe 的话 `"` 会被转成 `&#34;`，
+        整份样式表直接失效且**没有任何报错**，卡片会退化成纯文本流。
+
+   主题色机制：每张卡在自己的 :root 里覆盖下面四个变量即可换肤，
+       其余颜色都从它们派生，不需要逐个改组件：
+         --theme        主题色（标题/描边/强调）
+         --theme-bg     主题色低透明底（14%）
+         --theme-line   主题色描边（40%）
+         --rarity-color 顶部色带颜色
+       banner 无图时的渐变占位另有 --banner-ph-1 / --banner-ph-2 两个变量可覆盖。
+   ========================================================================== */
+
+:root {
+  /* ── 单色灰阶（2026-10-06 重做层次）────────────────────────────
+     底图保持**纯黑**，往上叠一条**中性灰**亮度阶梯做层次：
+        ┌ L0 底图      #000000   ← 卡片底色，仍是纯黑
+        │ L1 行/分隔带  #0c1116   ← 斑马纹、分隔区
+        │ L2 面板      #151b22   ← .data-block 等数据块
+        │ L3 小件      #1e242c   ← chip / tag / 头像底
+        └ L4 描边      #272e38   ← 分割线、边框
+     ★ 全部是**无彩度灰**（原来是偏蓝的 #212b38 / #26313f）：
+       灰色阶只负责「层次」，彩色只剩主题色一支，黑底才不显脏。
+     ★★ --panel 比 --bg 亮一档是「浮起来」的来源，别把它们拉平。            */
+  --bg: #000000;
+  --panel: #151b22;
+  --panel-2: #1e242c;
+  --line: #272e38;
+  --surface-1: #0c1116; /* L1：行底 / 分隔带（比面板更贴近底色） */
+  --track: #222932;     /* 进度条槽 / 圆环轨道：比面板略亮一档才看得出槽 */
+  --text: #e8edf4;
+  --text-dim: #93a1b3;
+  --text-faint: #6b7a8d;
+  --accent: #5aa9f0;
+  --good: #4fc08d;
+  --warn: #d98b3a;
+  --bad: #d96a6a;
+
+  --theme: #5aa9f0;
+  --theme-bg: rgba(90, 169, 240, 0.14);
+  --theme-line: rgba(90, 169, 240, 0.40);
+  --rarity-color: #8a94a6;
+
+  /* banner 无截图时的渐变占位：默认中性深色，各卡可覆盖成主题色渐变 */
+  --banner-ph-1: #2a3548;
+  /* 渐变末端收在纯黑，与 --bg 一致（无图占位时不出现比卡片更亮的色块） */
+  --banner-ph-2: #000000;
+
+  /* ── 微渐变 / 立体感三件套（层次感的实际来源）───────────────────
+     同一平面上「纯色块」看起来最单调，加 1~2% 的明度差就能读出体积：
+       --grad-card   卡片顶部一层极淡的"顶光"，避免整屏死黑
+       --grad-panel  面板自上而下轻暗（模拟受光），配 inset 顶边高光
+       --grad-raised chip / tag 这种小件用的抬升渐变
+     幅度刻意压得很小（相邻两级明度差 ~8%）——目标是"看得出层次"，
+     不是"看得见渐变"。别往上调，调大会显脏并抢走主题色的注意力。      */
+  --grad-card: radial-gradient(1100px 240px at 50% 0%, #0d1218 0%, rgba(13, 18, 24, 0) 100%), #000000;
+  --grad-panel: linear-gradient(180deg, #1a2129 0%, #12171d 100%);
+  --grad-raised: linear-gradient(180deg, #232a33 0%, #1a2027 100%);
+  --grad-row: linear-gradient(90deg, #0b1015 0%, #0e1319 100%);
+  --hi-edge: inset 0 1px 0 rgba(255, 255, 255, 0.05); /* 顶部 1px 内高光 */
+
+  --pad: 28px; /* 卡片左右统一内边距，改一处全卡对齐 */
+}
+
+/* --------------------------------------------------------------------------
+   一、页面与卡片骨架
+   -------------------------------------------------------------------------- */
+html, body {
+  width: 800px;
+  margin: 0;
+  padding: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Noto Sans CJK SC', 'Noto Sans CJK', 'Source Han Sans SC',
+               'Microsoft YaHei', 'PingFang SC', 'Noto Color Emoji', sans-serif;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+
+.card {
+  width: 800px;
+  /* 顶光渐变 + 纯黑垫底：顶部有一层几乎看不出但是能感知的"光"，
+     中下部仍是纯黑 ⇒ 既不脏，又不至于整屏死黑一块。 */
+  background: var(--grad-card);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+/* 顶部稀有度 / 主题色带：4px，卡片最顶端 */
+.rarity-bar { height: 4px; background: var(--rarity-color); }
+
+/* --------------------------------------------------------------------------
+   二、顶部 banner（游戏内截图铺满）
+   结构：.banner-bg（图/占位） + .banner-overlay（遮罩） + .banner-content（文字）
+   -------------------------------------------------------------------------- */
+.banner {
+  position: relative;
+  width: 800px;
+  /* 高度写死：它是横幅不是内容块，高度随文字漂移会让「有图/没图」两种卡片跳版 */
+  height: 160px;
+  overflow: hidden;
+}
+
+/* ★ 玩家名片横幅：按游戏内**守护者名片**的样式复刻 —— 浅描边 + 圆角 +
+     左侧方形纹章 + 右侧三行文字（守护者名 / 守护者等级 / 上次在线），
+     **左对齐卡片内边距**（反馈 banner-4：不居中）。
+   只作用于「玩家名片卡」；武器卡 / 老九卡等物品信息横幅仍走上面的 800×160。
+
+   ⚠️ 2026-09-26 放大（用户报「名片太小、文字拥挤」）：
+     旧值 272×54 是照游戏内名片比例定的，但 2026-09-26 那轮把字号整体放大一档
+     （名字 14→18px、meta 10→13px）后，内部三行实际需要 ~59.4px，**容器高度没跟上
+     ⇒ 文字上下被挤**。现在按内容重新配比：368×80（约 1.35×），
+     内容高 ~66.4px + 上下各 ~6.8px 留白，排版舒展。
+     保持「左对齐 + 右侧留白」的既有观感，不铺满。 */
+.banner-id {
+  box-sizing: border-box;
+  width: 368px;
+  height: 80px;
+  /* 与卡片内容左对齐（--pad），右侧自然留白、不铺满 */
+  margin: 18px 0 0 var(--pad);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 10px;
+  /* 深色底：徽章图只覆盖一部分时，描边内不至于透出卡片底色 */
+  background: #0d1117;
+}
+
+/* 背景取徽章 secondaryIcon 的**右侧装饰纹理**（左侧的纹章由 .bid-avatar 单独呈现），
+   否则「头像 + 背景」会把同一个纹章画两遍。 */
+.banner-id .banner-bg { object-position: right center; }
+
+.banner-id .banner-overlay {
+  background: linear-gradient(
+    90deg,
+    rgba(9, 12, 16, 0.9) 0%,
+    rgba(9, 12, 16, 0.7) 45%,
+    rgba(9, 12, 16, 0.86) 100%
+  );
+}
+
+/* 名片内容在容器里**垂直居中**（通用 .banner-content 是 bottom:14px，按 160px 横幅调的） */
+.banner-id .banner-content {
+  top: 0;
+  bottom: 0;
+  left: 11px;
+  right: 11px;
+  display: flex;
+  align-items: center;
+}
+
+.banner-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  /* cover：截图是 16:9，容器 800x160 是 5:1，纵向会裁掉一部分 —— 宁可裁也不要压扁 */
+  object-fit: cover;
+  object-position: center;
+}
+
+/* 没截图时的占位：对角线渐变，绝不留白（白块会被当成「图挂了」） */
+.banner-placeholder {
+  background: linear-gradient(135deg, var(--banner-ph-1) 0%, var(--banner-ph-2) 100%);
+}
+
+/* 左深 → 右透的遮罩。
+   两端取值都关键：0% 处 0.95 保证左边压字读得清，100% 处 **完全 0** 保证右侧截图
+   一点不被灰雾蒙住 —— 别为了「保险」把它拉到 0.2，右侧就浑了。 */
+.banner-overlay {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    rgba(26, 33, 43, 0.95) 0%,
+    rgba(26, 33, 43, 0.85) 35%,
+    rgba(26, 33, 43, 0.35) 65%,
+    rgba(26, 33, 43, 0) 100%
+  );
+}
+
+.banner-content {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: 14px;
+  /* 显式写 z-index：同层 absolute 元素「后来居上」只在都没 z-index 时才成立，写出来更稳 */
+  z-index: 1;
+}
+
+/* 卡片副标题（如「本周完成的突袭和地牢 · 09-17 至 09-24」）：474×96 的名片里放不下，
+   与 chips 一起移到名片下方，与卡片内边距对齐。 */
+.banner-sub {
+  padding: 12px var(--pad) 0;
+  font-size: 13px;
+  line-height: 1.3;
+  color: rgba(232, 237, 244, 0.5);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* chips 放不进 474×96 的名片，移到名片下方独立一行（卡片内边距对齐）。 */
+.banner-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+  align-items: center;
+  padding: 12px var(--pad) 0;
+}
+
+/* --------------------------------------------------------------------------
+   二·1  banner 内的「玩家名片」（统一规格，全卡一张脸）
+   游戏内守护者名片 ≈ 4:1 横向卡片 ⇒ 这里做成高 64px、宽随内容自适应的紧凑块：
+     方图 48×48 + 守护者名 16px 加粗 + 等级/光等/上次在线 11px 灰。
+   不加边框、不加方框（反馈 banner-1）；左右位置沿用 .banner-content 的 --pad。
+   -------------------------------------------------------------------------- */
+.banner .bid {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  min-width: 0;
+}
+
+.banner .bid-avatar {
+  flex: 0 0 48px;
+  width: 48px;
+  height: 48px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.banner .bid-avatar img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  /* 徽章 secondaryIcon 是 474×96，**主图案在左侧**，右侧只是装饰纹理；
+     取中会裁成一片空白，必须靠左裁。 */
+  object-position: left center;
+}
+
+.banner .bid-text { flex: 1 1 auto; min-width: 0; }
+
+.banner .bid-name {
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: #fff;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.65);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.banner .bid-meta {
+  font-size: 14px;
+  line-height: 1.3;
+  margin-top: 3px;
+  color: rgba(232, 237, 244, 0.62);
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 三行 meta 的行前小图标（守护者等级 = 菱形 / 上次在线 = 时钟）。
+   内联 SVG data URI ⇒ 保持「零外部资源」。 */
+.banner .bid-meta-rank::before,
+.banner .bid-meta-time::before {
+  content: "";
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  margin-right: 4px;
+  vertical-align: -2px;
+  opacity: 0.72;
+  background-repeat: no-repeat;
+  background-size: contain;
+  background-position: center;
+}
+
+.banner .bid-meta-rank::before {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 1.6 14.4 8 8 14.4 1.6 8z' fill='none' stroke='%23c9d4e2' stroke-width='1.7' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+.banner .bid-meta-time::before {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='6.1' fill='none' stroke='%23c9d4e2' stroke-width='1.6'/%3E%3Cpath d='M8 4.5v3.9l2.7 1.6' fill='none' stroke='%23c9d4e2' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E");
+}
+
+
+/* banner 里的主副标题：白色 + 阴影，在明暗不定的截图上都压得住 */
+/* 反馈 U-7：名片 + ID 一律按游戏内大小显示，禁止拉大（32px → 18px） */
+.banner .title {
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.2;
+  margin: 0 0 6px;
+  color: #fff;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.6);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.banner .subtitle {
+  font-size: 14px;
+  color: rgba(232, 237, 244, 0.82);
+  margin: 0 0 10px;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
+}
+
+/* --------------------------------------------------------------------------
+   三、副信息区（身份标签，参考武器卡的 .frame-block）
+   -------------------------------------------------------------------------- */
+.frame-block {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 16px 0 18px 0;
+  /* 左 25px + 3px 色条 = 28px，内容仍与 .section 左边界对齐 */
+  padding: 8px var(--pad) 8px 25px;
+  /* 横向微光：左侧（贴着色条）最亮、向右淡出，读作「从卡片里浮起来的一层」 */
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.045) 0%, rgba(255, 255, 255, 0) 72%);
+  border-left: 3px solid var(--theme);
+  border-radius: 0;
+}
+
+.frame-icon {
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  border-radius: 50%;
+  border: 1px solid var(--theme);
+  background: var(--panel-2);
+  color: var(--theme);
+  font-size: 16px;
+  font-weight: 700;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.frame-icon img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+
+.frame-main { flex: 1 1 auto; min-width: 0; }
+
+.frame-name { font-size: 14px; font-weight: 700; color: #fff; margin: 0 0 4px; }
+
+/* 允许折行：这是解读这条身份的关键信息，单行截断会把重点吃掉 */
+.frame-desc { font-size: 12px; color: var(--text-dim); line-height: 1.5; overflow-wrap: break-word; }
+
+/* --------------------------------------------------------------------------
+   四、区块与文字
+   -------------------------------------------------------------------------- */
+.section { padding: 0 var(--pad) 20px; }
+
+.section-title {
+  font-size: 16px;
+  letter-spacing: 2px;
+  color: var(--text-faint);
+  margin: 0 0 13px;
+  padding-bottom: 9px;
+  /* 从左向右淡出的分割线：比一条等亮度的实线更有层次，也不会大面积抢眼 */
+  border-bottom: 1px solid var(--line);
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.03) 0%, rgba(255, 255, 255, 0) 65%);
+}
+
+.title { font-size: 28px; font-weight: 700; line-height: 1.2; margin: 0 0 8px; }
+.subtitle { font-size: 14px; color: var(--text-dim); margin: 0; }
+
+.muted { color: var(--text-dim); }
+.faint { color: var(--text-faint); }
+.center { text-align: center; }
+.right { text-align: right; }
+.nowrap { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* --------------------------------------------------------------------------
+   五、chip 小标签
+   -------------------------------------------------------------------------- */
+.chip {
+  display: inline-block;
+  font-size: 15px;
+  line-height: 1;
+  padding: 6px 12px;
+  border-radius: 999px;
+  /* 抬升渐变 + 顶边高光：在纯黑底上读得出「有点厚度」的小件 */
+  background: var(--grad-raised);
+  box-shadow: var(--hi-edge);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+
+.chip-rarity {
+  color: var(--rarity-color);
+  border-color: var(--rarity-color);
+  background: rgba(0, 0, 0, 0.35);
+  font-weight: 700;
+}
+
+.chip-theme {
+  color: var(--theme);
+  border-color: var(--theme-line);
+  background: var(--theme-bg);
+  font-weight: 700;
+}
+
+/* banner 上的 chip：半透明 + 毛玻璃。
+   ⚠️ backdrop-filter 在无头 Chromium 里不保证生效，只做锦上添花 ——
+      可读性全押在上面那层半透明底色上，就算失效也不会糊。 */
+/* banner 上的 chip：中性灰毛玻璃（原来是偏蓝的 rgba(38,49,63,.75)） */
+.banner .chip {
+  background: rgba(30, 36, 44, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.20);
+  box-shadow: var(--hi-edge);
+  backdrop-filter: blur(4px);
+}
+.banner .chip-theme { color: var(--theme); border-color: var(--theme-line); }
+.banner .chip-rarity { background: rgba(0, 0, 0, 0.45); }
+
+.chips { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+/* --------------------------------------------------------------------------
+   六、属性行 / 进度条
+   -------------------------------------------------------------------------- */
+.stat-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 7px;
+}
+.stat-name { font-size: 15px; color: var(--text-dim); }
+.stat-value {
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.bar {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--track);
+  /* 内阴影让槽看起来是「凹」进去的，填充色则是「凸」出来的 */
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.55);
+  overflow: hidden;
+}
+/* 纯数字属性不画条，但保留等高占位以对齐左右两列 */
+.bar-barless { background: transparent; box-shadow: none; }
+
+.bar-fill { height: 100%; border-radius: 3px; background: var(--theme); }
+.bar-high { background: var(--good); }
+.bar-mid  { background: var(--accent); }
+.bar-low  { background: var(--warn); }
+
+/* --------------------------------------------------------------------------
+   七、栅格
+   -------------------------------------------------------------------------- */
+.grid-2, .grid-3, .grid-4, .grid-5 { display: grid; gap: 16px; }
+.grid-2 { grid-template-columns: repeat(2, 1fr); }
+.grid-3 { grid-template-columns: repeat(3, 1fr); }
+.grid-4 { grid-template-columns: repeat(4, 1fr); }
+.grid-5 { grid-template-columns: repeat(5, 1fr); }
+
+/* --------------------------------------------------------------------------
+   八、大数字
+   -------------------------------------------------------------------------- */
+.big-number {
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.big-number-label {
+  font-size: 13px;
+  color: var(--text-faint);
+  margin-top: 5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* --------------------------------------------------------------------------
+   九、纯 CSS 进度环（conic-gradient，不用 SVG / 不用外链）
+   用法：一个 div 带 .progress-ring，内联 style 里给 --pct（0-100）和 --ring（环色），
+        里面再放一个 span 写百分比文字。
+   ⚠️ conic-gradient 的百分比必须是带 % 的字符串，故用 calc(var(--pct) * 1%)。
+   -------------------------------------------------------------------------- */
+.progress-ring {
+  --pct: 0;
+  --ring: var(--theme);
+  --ring-size: 64px;
+  --ring-thick: 7px;
+  width: var(--ring-size);
+  height: var(--ring-size);
+  flex: 0 0 var(--ring-size);
+  border-radius: 50%;
+  background: conic-gradient(var(--ring) 0 calc(var(--pct) * 1%), var(--track) calc(var(--pct) * 1%) 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+}
+/* 内圈挖空成环 */
+.progress-ring::after {
+  content: "";
+  position: absolute;
+  inset: var(--ring-thick);
+  border-radius: 50%;
+  background: var(--bg);
+}
+.progress-ring > span {
+  position: relative;
+  z-index: 1;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+/* --------------------------------------------------------------------------
+   十、数据块
+   -------------------------------------------------------------------------- */
+.data-block {
+  background: var(--grad-panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 12px 14px;
+  /* 顶部内高光 + 外阴影：一是和纯黑底拉开层次，二是有了「一块板上桌」的体积感 */
+  box-shadow: var(--hi-edge), 0 2px 6px rgba(0, 0, 0, 0.45);
+}
+.data-block .label {
+  font-size: 13px;
+  color: var(--text-faint);
+  margin-bottom: 7px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.data-block .value {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 数据格子顶部的一小段色条（突袭/地牢四列数据用） */
+.data-block .stripe {
+  height: 5px;
+  width: 26px;
+  border-radius: 2px;
+  background: var(--theme);
+  margin-bottom: 8px;
+}
+
+/* --------------------------------------------------------------------------
+   十一、tag 标签系统
+   圆角 3px / 字号 10px / 带图标位。
+   ⚠️ 图标位里的符号（✓ ☀ ⚔ ★ ▼ ◆ ✦）依赖字体覆盖，容器装了
+      fonts-noto-cjk + fonts-noto-color-emoji，常规环境能出；
+      万一某个符号缺字形，标签仍有「底色 + 中文」两层可读信息，不会变成孤零零的豆腐块。
+   -------------------------------------------------------------------------- */
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  line-height: 1;
+  padding: 5px 8px;
+  border-radius: 3px;
+  background: var(--grad-raised);
+  box-shadow: var(--hi-edge);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+.tag-ico { font-size: 12px; line-height: 1; font-weight: 700; }
+
+.tag-flawless  { color: #4fc08d; border-color: rgba(79, 192, 141, 0.5);  background: rgba(79, 192, 141, 0.14); }
+.tag-dayone    { color: #b06bcf; border-color: rgba(176, 107, 207, 0.5); background: rgba(176, 107, 207, 0.14); }
+.tag-challenge { color: #b06bcf; border-color: rgba(176, 107, 207, 0.5); background: rgba(176, 107, 207, 0.14); }
+.tag-contest   { color: #d98b3a; border-color: rgba(217, 139, 58, 0.5);  background: rgba(217, 139, 58, 0.14); }
+.tag-lowman    { color: #d96a6a; border-color: rgba(217, 106, 106, 0.5); background: rgba(217, 106, 106, 0.14); }
+.tag-solo      { color: #ceae33; border-color: rgba(206, 174, 51, 0.5);  background: rgba(206, 174, 51, 0.14); }
+.tag-soloflaw  { color: #4fc08d; border-color: rgba(79, 192, 141, 0.5);  background: rgba(79, 192, 141, 0.14); }
+/* ⚠️ `.tag-official`（「官方族级 N」）**已停用**（2026-10-13 **四次修订** · 用户定稿）：
+   官方族级总数现在直接作为「担任导师」列的**拆分总量**（按自算下界比例拆到两难度，
+   两行之和 == 官方值），数字已经在列里，再挂一遍标签是重复。
+   样式保留在此仅作历史记录 —— 数据侧不再产出 kind="official" 的标签。
+   见 core/sherpa.py 的 build_display_counts。 */
+/* .tag-official  { color: #9aa7b8; border-color: rgba(154, 167, 184, 0.42); background: rgba(154, 167, 184, 0.10); } */
+
+/* --------------------------------------------------------------------------
+   十二、徽章（突袭/地牢右上角的排名徽章）
+   -------------------------------------------------------------------------- */
+.badge {
+  display: inline-block;
+  padding: 7px 12px;
+  border-radius: 6px;
+  background: #1e88e5;
+  color: #fff;
+  text-align: left;
+}
+/* 2026-09-26 同步放大（10px 标签缩到 400px 后只剩 5px，与名片同源的可用性问题） */
+.badge .badge-label { display: block; font-size: 12px; opacity: 0.85; margin-bottom: 3px; }
+.badge .badge-value { display: block; font-size: 16px; font-weight: 700; line-height: 1.2; }
+
+/* --------------------------------------------------------------------------
+   十三、缩略图与首字徽标
+   -------------------------------------------------------------------------- */
+.thumb {
+  display: block;
+  width: 60px;
+  height: 60px;
+  flex: 0 0 60px;
+  border-radius: 8px;
+  object-fit: cover;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+}
+/* 地牢用的横向长方形缩略图 */
+.thumb-wide { width: 130px; height: 52px; flex: 0 0 130px; border-radius: 6px; }
+
+/* 首字徽标：图片拿不到时的兜底（正方形 / 圆形两态） */
+.avatar {
+  width: 28px;
+  height: 28px;
+  flex: 0 0 28px;
+  border-radius: 50%;
+  background: var(--panel-2);
+  border: 1px solid var(--theme-line);
+  color: var(--theme);
+  font-size: 13px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+.avatar img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.avatar-round { border-radius: 50%; }
+.avatar-square { border-radius: 4px; }
+.avatar-lg { width: 34px; height: 34px; flex: 0 0 34px; font-size: 15px; }
+.avatar-sm { width: 22px; height: 22px; flex: 0 0 22px; font-size: 11px; }
+.avatar-xs { width: 18px; height: 18px; flex: 0 0 18px; font-size: 10px; }
+
+/* 子标题色条：突袭四列 / 汇总格子上方那条 3px 短线 */
+.stripe { height: 5px; width: 26px; border-radius: 2px; background: var(--theme); margin-bottom: 8px; }
+
+/* --------------------------------------------------------------------------
+   十四、表格行（模式表格 / 副本列表通用）
+   -------------------------------------------------------------------------- */
+.row-line {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+.row-line:last-child { border-bottom: none; }
+
+/* --------------------------------------------------------------------------
+   十五、footer
+   -------------------------------------------------------------------------- */
+.footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 4px;
+  padding: 14px var(--pad) 18px;
+  border-top: 1px solid var(--line);
+  /* 页脚做成「底座」：自下而上极淡的一层灰，把它和内容区轻轻分开 */
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.035) 0%, rgba(255, 255, 255, 0) 100%);
+  font-size: 13px;
+  color: var(--text-faint);
+}
+
+
+/* --------------------------------------------------------------------------
+   十六、四列数据格（突袭 / 地牢 行右侧）
+   2026-09-26 从 raid_card.html / dungeon_card.html **上移到公共底座** —— 两张卡原本
+   各写一份完全相同的定义，改一次可读性要改两处，容易漂移。类名本身（.stat-col）
+   不含卡名前缀，本就是通用件。
+   可读性调整（QQ 里 800px 会缩到约 400px 显示 ⇒ 字号必须整体上一档）：
+     · 列标题 11px → 13px，颜色 #6b7a8d → #93a1b3（原下加 1px 细线，已于 2026-10-08 移除，见下方 .faint 注释）
+     · 数值 15px → 17px（「—」同字号，只压暗到 #5a6578）
+     · 色条 3px → 5px（加粗，缩一半后仍看得见）
+   -------------------------------------------------------------------------- */
+/* 副本图改 112×63（16:9 完整显示）后，数据列从 470 收到 452，
+   给中间副本名列补回 18px；四列各 101px 仍装得下最宽的日期值（见 .value）。 */
+.raid-stats, .dungeon-stats { flex: 0 0 452px; }
+.stat-col { min-width: 0; }
+.stat-col .stripe { width: 100%; height: 5px; }
+.stat-col .faint {
+  font-size: 13px;
+  color: #93a1b3;
+  /* ⚠️ 2026-10-08：这里原来还有一条 border-bottom 1px rgba(255,255,255,.08)。
+     上下已经有色条（.stripe）和大字号数值夹着，标签再来一道细线就成了三段式，
+     缩到 QQ 的 ~400px 宽后那条线粗细和色条的圆角一样，读起来像多出来一根横杠，
+     没有任何分隔语义（四列本来各占一格、互不粘连），纯属视觉噪音 ⇒ 已移除。
+     只留 5px 下间距把标签和数值推开。 */
+  padding-bottom: 5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.stat-col .value {
+  font-size: 17px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  /* 列宽收窄后的保险：超宽值（如长日期）截断省略而不是溢出到隔壁列 */
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* 「—」占位：与数值同字号，只把颜色压暗一档（比旧版更亮，仍可辨认） */
+.stat-col .value-empty { color: #5a6578; }
