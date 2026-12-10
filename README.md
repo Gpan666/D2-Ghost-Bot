@@ -18,17 +18,17 @@
 
 以下卡片均由真实 Bungie 数据渲染（示例账号，仅用于展示）。
 
-### PVP 生涯（`/PVP`）
-
-![PVP 生涯卡片](docs/screenshots/pvp_card-real.png)
-
-### 突袭统计（`/raid`）
-
-![突袭统计卡片](docs/screenshots/raid_card-real.png)
-
-### 地牢统计（`/地牢`）
-
-![地牢统计卡片](docs/screenshots/dungeon_card-real.png)
+| 指令 | 卡片 |
+|---|---|
+| `/PVP` | ![PVP](docs/screenshots/pvp_card-real.png) |
+| `/raid` | ![突袭](docs/screenshots/raid_card-real.png) |
+| `/地牢` | ![地牢](docs/screenshots/dungeon_card-real.png) |
+| `/生涯` | ![生涯](docs/screenshots/career_card-real.png) |
+| `/称号` | ![称号](docs/screenshots/titles_card-real.png) |
+| `/智谋` | ![智谋](docs/screenshots/gambit_card-real.png) |
+| `/周常` | ![周常](docs/screenshots/weekly_card-real.png) |
+| `/热力图` | ![热力图](docs/screenshots/heatmap_card-real.png) |
+| `/配装` | ![配装](docs/screenshots/loadout_card-real.png) |
 
 <details>
 <summary>点击查看全部指令列表</summary>
