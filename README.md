@@ -16,39 +16,19 @@
 
 ## 效果预览
 
-以下卡片均由 `core/card_samples.py` 的离线示例数据渲染，玩家名为虚构，不涉及真实账号。
+以下卡片均由真实 Bungie 数据渲染（示例账号，仅用于展示）。
 
 ### PVP 生涯（`/PVP`）
 
-![PVP 生涯卡片](docs/screenshots/pvp_card-v3.png)
+![PVP 生涯卡片](docs/screenshots/pvp_card-real.png)
 
 ### 突袭统计（`/raid`）
 
-![突袭统计卡片](docs/screenshots/raid_card-v3.png)
+![突袭统计卡片](docs/screenshots/raid_card-real.png)
 
 ### 地牢统计（`/地牢`）
 
-![地牢统计卡片](docs/screenshots/dungeon_card-v3.png)
-
-### 周常进度（`/周常`）
-
-![周常进度卡片](docs/screenshots/weekly_card-v3.png)
-
-### 武器筛选（`/武器筛选`）
-
-![武器筛选卡片](docs/screenshots/weapon_filter_card-v3.png)
-
-### Perk 查询（`/perk查询`）
-
-![Perk 查询卡片](docs/screenshots/perk_card-v3.png)
-
-### 生涯总览（`/生涯`）
-
-![生涯总览卡片](docs/screenshots/career_card-v3.png)
-
-### 称号与封印（`/称号`）
-
-![称号卡片](docs/screenshots/titles_card-v3.png)
+![地牢统计卡片](docs/screenshots/dungeon_card-real.png)
 
 <details>
 <summary>点击查看全部指令列表</summary>
